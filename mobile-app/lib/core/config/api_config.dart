@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Capa: Core (Configuration)
@@ -7,7 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 ///   configuración. Prohibido importar widgets de UI o depender de features.
 class ApiConfig {
   static const _keyBaseUrl = 'api_base_url';
-  static const defaultBaseUrl = 'http://10.0.2.2:8080';
+  static String get defaultBaseUrl =>
+      kIsWeb ? 'http://localhost:8080' : 'http://10.0.2.2:8080';
 
   String _baseUrl = defaultBaseUrl;
 
@@ -28,7 +30,14 @@ class ApiConfig {
       return;
     }
     try {
-      _baseUrl = normalizeAndValidate(saved);
+      final normalized = normalizeAndValidate(saved);
+      // 10.0.2.2 solo existe en emulador Android; en Web migrar a localhost.
+      if (kIsWeb && normalized == 'http://10.0.2.2:8080') {
+        _baseUrl = defaultBaseUrl;
+        await prefs.setString(_keyBaseUrl, _baseUrl);
+      } else {
+        _baseUrl = normalized;
+      }
     } on ArgumentError {
       _baseUrl = defaultBaseUrl;
     }
