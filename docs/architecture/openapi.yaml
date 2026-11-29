@@ -70,22 +70,78 @@ paths:
         '200':
           description: Datos del perfil del usuario
     patch:
-      summary: Actualizar perfil del usuario autenticado (username, bio, avatar)
+      summary: Actualizar perfil del usuario autenticado (username, bio, avatarUrl)
       tags:
         - Profile
       responses:
         '200':
           description: Perfil actualizado
-  /social/posts:
+  /social/profile/search:
     get:
-      summary: Obtener feed cronológico de publicaciones
+      summary: Buscar perfiles por username (parcial, insensible a mayúsculas)
       tags:
-        - Social
+        - Profile
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 20
       responses:
         '200':
-          description: Flujo de publicaciones paginado
+          description: Lista de perfiles coincidentes
+  /social/profile/{profileId}:
+    get:
+      summary: Consultar perfil público de un usuario por su UUID
+      tags:
+        - Profile
+      parameters:
+        - name: profileId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Datos públicos del perfil
+        '404':
+          description: Perfil no encontrado
+  /social/posts:
+    get:
+      summary: Obtener feed cronológico de publicaciones (opcionalmente filtrado por userId)
+      tags:
+        - Social
+      parameters:
+        - name: userId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 20
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 0
+      responses:
+        '200':
+          description: Flujo de publicaciones paginado y enriquecido con autor y contadores
     post:
-      summary: Crear una nueva publicación referenciando processing_request_id
+      summary: Crear una nueva publicación (opcionalmente referenciando processing_request_id)
       tags:
         - Social
       responses:
@@ -126,7 +182,7 @@ paths:
           description: El usuario no es propietario de la publicación
   /social/posts/{postId}/likes:
     post:
-      summary: Registrar o alternar reacción (like) en una publicación
+      summary: Registrar reacción (like) en una publicación
       tags:
         - Interactions
       parameters:
@@ -137,8 +193,26 @@ paths:
             type: string
             format: uuid
       responses:
-        '200':
-          description: Estado de like actualizado
+        '201':
+          description: Like registrado
+        '409':
+          description: El usuario ya dio like a esta publicación
+    delete:
+      summary: Quitar reacción (like) propia de una publicación
+      tags:
+        - Interactions
+      parameters:
+        - name: postId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Like eliminado
+        '404':
+          description: Like no encontrado
   /social/posts/{postId}/comments:
     get:
       summary: Listar comentarios de una publicación
@@ -153,7 +227,7 @@ paths:
             format: uuid
       responses:
         '200':
-          description: Lista de comentarios
+          description: Lista de comentarios enriquecidos con datos del autor
     post:
       summary: Agregar comentario a una publicación
       tags:
@@ -168,6 +242,25 @@ paths:
       responses:
         '201':
           description: Comentario registrado
+  /social/comments/{commentId}:
+    delete:
+      summary: Eliminar un comentario propio
+      tags:
+        - Interactions
+      parameters:
+        - name: commentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Comentario eliminado
+        '403':
+          description: El comentario pertenece a otro usuario
+        '404':
+          description: Comentario no encontrado
   # ---------------------------------------------------------------------------
   # Endpoints INTERNOS de ms-gpu-pycuda (http://ms-gpu-pycuda:8000, red Docker
   # gpu-internal). NO se exponen a través del API Gateway (responde 401/403);
