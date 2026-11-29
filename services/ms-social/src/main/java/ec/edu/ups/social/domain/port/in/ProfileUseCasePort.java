@@ -1,16 +1,20 @@
-/**
- * Capa: Domain (Inbound Port)
- * Responsabilidad: Puerto de entrada para consultar y actualizar el perfil de
- *   usuario autenticado (UserProfile).
- * Regla de Dependencia: CERO dependencias de Spring o frameworks externos.
- *   Es implementado por Application (ProfileUseCaseImpl) e invocado por
- *   Infrastructure (ProfileController). Solo referencia entidades de
- *   domain.model.
- */
 package ec.edu.ups.social.domain.port.in;
 
 import ec.edu.ups.social.domain.model.UserProfile;
+import java.util.UUID;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
+/**
+ * Capa: Domain (Inbound Port - Profile Use Case)
+ */
 public interface ProfileUseCasePort {
-    // Esqueleto de contrato de entrada para consulta y edición de perfil de usuario
+
+    Mono<UserProfile> getMyProfile(UUID userId);
+
+    Mono<UserProfile> getProfileById(UUID profileId);
+
+    Flux<UserProfile> searchByUsername(String query, int limit);
+
+    Mono<UserProfile> updateMyProfile(UUID userId, String username, String bio, String avatarUrl);
 }

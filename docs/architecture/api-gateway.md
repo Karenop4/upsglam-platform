@@ -74,9 +74,9 @@ propio algoritmo y su propia clave. El header nunca elige la clave.
 | Cualquier otra (`/internal/**`, `/fallback/**`, resto de `/actuator/**`, …) | Denegada (401 sin token, 403 con token). |
 
 API stateless: sin sesión, CSRF, form login, basic auth ni usuario por defecto.
-CORS no se configura porque los clientes (Flutter nativo, k6, Bruno) no son
-navegadores; si en el futuro hay un cliente web, se debe agregar con una lista
-explícita de orígenes, nunca `*`.
+Para facilitar pruebas locales con Flutter Web, CORS permite explícitamente los
+patrones `http://localhost:*` y `http://127.0.0.1:*` (con preflight `OPTIONS`),
+nunca `*`.
 
 ### 2.3 Propagación de identidad (`filter/UserIdentityHeaderFilter.java`)
 - **Siempre** elimina el `X-User-Id` que envíe el cliente (anti-suplantación).

@@ -2,13 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/config/api_config.dart';
-import 'core/config/api_settings_page.dart';
+import 'core/media/media_storage_service.dart';
 import 'core/network/dio_client.dart';
+import 'core/presentation/home_shell.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/brand_widgets.dart';
 import 'features/auth/data/repositories/supabase_auth_repository_impl.dart';
 import 'features/auth/domain/repositories/auth_repository.dart';
 import 'features/auth/presentation/pages/login_page.dart';
+import 'features/feed/data/datasources/social_realtime_datasource.dart';
+import 'features/feed/data/datasources/social_remote_datasource.dart';
+import 'features/feed/data/repositories/feed_repository_impl.dart';
+import 'features/feed/domain/repositories/feed_repository.dart';
+import 'features/profile/data/repositories/profile_repository_impl.dart';
+import 'features/profile/domain/repositories/profile_repository.dart';
 
 const _supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const _supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
@@ -34,13 +41,25 @@ Future<void> main() async {
     apiConfig: apiConfig,
     tokenProvider: () => supabaseClient.auth.currentSession?.accessToken,
   );
+  final mediaStorageService = SupabaseMediaStorageService(supabaseClient);
   final authRepository = SupabaseAuthRepositoryImpl(supabaseClient);
+  final profileRepository = ProfileRepositoryImpl(
+    dioClient: dioClient,
+    mediaStorageService: mediaStorageService,
+  );
+  final feedRepository = FeedRepositoryImpl(
+    remoteDatasource: SocialRemoteDatasource(dioClient: dioClient),
+    realtimeDatasource: SocialRealtimeDatasource(supabaseClient),
+    mediaStorageService: mediaStorageService,
+  );
 
   runApp(
     UpsGlamApp(
       apiConfig: apiConfig,
       dioClient: dioClient,
       authRepository: authRepository,
+      profileRepository: profileRepository,
+      feedRepository: feedRepository,
     ),
   );
 }
@@ -49,12 +68,16 @@ class UpsGlamApp extends StatelessWidget {
   final ApiConfig apiConfig;
   final DioClient dioClient;
   final AuthRepository authRepository;
+  final ProfileRepository profileRepository;
+  final FeedRepository feedRepository;
 
   const UpsGlamApp({
     super.key,
     required this.apiConfig,
     required this.dioClient,
     required this.authRepository,
+    required this.profileRepository,
+    required this.feedRepository,
   });
 
   @override
@@ -69,11 +92,13 @@ class UpsGlamApp extends StatelessWidget {
         builder: (context, snapshot) {
           final userId = snapshot.data ?? authRepository.currentUserId;
           if (userId != null) {
-            // Aquí irá tu HomeShell con tabs (Feed, Studio, Profile)
-            return _AuthenticatedPlaceholder(
-              userId: userId,
-              apiConfig: apiConfig,
+            return HomeShell(
+              key: ValueKey(userId),
+              currentUserId: userId,
+              feedRepository: feedRepository,
+              profileRepository: profileRepository,
               authRepository: authRepository,
+              apiConfig: apiConfig,
             );
           }
           return LoginPage(
@@ -81,99 +106,6 @@ class UpsGlamApp extends StatelessWidget {
             apiConfig: apiConfig,
           );
         },
-      ),
-    );
-  }
-}
-
-class _AuthenticatedPlaceholder extends StatelessWidget {
-  final String userId;
-  final ApiConfig apiConfig;
-  final AuthRepository authRepository;
-
-  const _AuthenticatedPlaceholder({
-    required this.userId,
-    required this.apiConfig,
-    required this.authRepository,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
-    return Scaffold(
-      extendBodyBehindAppBar: true,
-      appBar: AppBar(
-        title: const Text('UPSGlam'),
-        actions: [
-          IconButton(
-            tooltip: 'Configuración de API',
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => ApiSettingsPage(apiConfig: apiConfig),
-                ),
-              );
-            },
-          ),
-          IconButton(
-            tooltip: 'Cerrar sesión',
-            icon: const Icon(Icons.logout_rounded),
-            onPressed: () => authRepository.signOut(),
-          ),
-        ],
-      ),
-      body: UpsGlamBackdrop(
-        child: SafeArea(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
-                child: ViewfinderCard(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const UpsGlamLogoBadge(size: 84),
-                      const SizedBox(height: 18),
-                      Text(
-                        'Sesión activa',
-                        style: textTheme.headlineSmall,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Ya estás dentro de UPSGlam.\n'
-                        'Próximamente aquí verás tu Feed, Studio y Perfil.',
-                        style: textTheme.bodySmall,
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 16),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.midnightElevated,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.borderSubtle),
-                        ),
-                        child: Text(
-                          'ID: $userId',
-                          style: textTheme.bodySmall?.copyWith(
-                            color: AppColors.champagneLight,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }

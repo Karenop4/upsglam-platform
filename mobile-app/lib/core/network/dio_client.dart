@@ -24,7 +24,6 @@ class DioClient {
             Dio(
               BaseOptions(
                 connectTimeout: const Duration(seconds: 15),
-                sendTimeout: const Duration(seconds: 30),
                 receiveTimeout: const Duration(seconds: 60),
                 headers: const {'Accept': 'application/json'},
               ),
