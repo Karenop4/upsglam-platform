@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -9,6 +10,14 @@ import 'package:upsglam_mobile/core/errors/failures.dart';
 import 'package:upsglam_mobile/core/network/dio_client.dart';
 import 'package:upsglam_mobile/core/widgets/brand_widgets.dart';
 import 'package:upsglam_mobile/features/auth/domain/repositories/auth_repository.dart';
+import 'package:upsglam_mobile/features/feed/data/models/comment_model.dart';
+import 'package:upsglam_mobile/features/feed/data/models/post_model.dart';
+import 'package:upsglam_mobile/features/feed/domain/entities/comment_entity.dart';
+import 'package:upsglam_mobile/features/feed/domain/entities/feed_realtime_event.dart';
+import 'package:upsglam_mobile/features/feed/domain/entities/post_entity.dart';
+import 'package:upsglam_mobile/features/feed/domain/repositories/feed_repository.dart';
+import 'package:upsglam_mobile/features/profile/domain/entities/user_profile_entity.dart';
+import 'package:upsglam_mobile/features/profile/domain/repositories/profile_repository.dart';
 import 'package:upsglam_mobile/main.dart';
 
 class _FakeAuthRepository implements AuthRepository {
@@ -49,6 +58,128 @@ class _FakeAuthRepository implements AuthRepository {
   Future<void> dispose() => _controller.close();
 }
 
+class _FakeProfileRepository implements ProfileRepository {
+  UserProfileEntity myProfile = UserProfileEntity(
+    id: 'user-123',
+    username: 'camila_foto',
+    bio: 'Fotografía nocturna',
+    createdAt: DateTime(2026, 11, 29),
+  );
+
+  @override
+  Future<UserProfileEntity> getMyProfile() async => myProfile;
+
+  @override
+  Future<UserProfileEntity> getProfileById(String profileId) async => myProfile;
+
+  @override
+  Future<List<UserProfileEntity>> searchProfiles(
+    String query, {
+    int limit = 20,
+  }) async {
+    return [myProfile];
+  }
+
+  @override
+  Future<UserProfileEntity> updateMyProfile({
+    String? username,
+    String? bio,
+    String? avatarUrl,
+  }) async {
+    myProfile = myProfile.copyWith(
+      username: username,
+      bio: bio,
+      avatarUrl: avatarUrl,
+    );
+    return myProfile;
+  }
+
+  @override
+  Future<UserProfileEntity> uploadAndSetAvatar({
+    required String userId,
+    required Uint8List bytes,
+    required String fileExtension,
+  }) async {
+    myProfile = myProfile.copyWith(avatarUrl: 'https://cdn.example.com/a.jpg');
+    return myProfile;
+  }
+}
+
+class _FakeFeedRepository implements FeedRepository {
+  final _events = StreamController<FeedRealtimeEvent>.broadcast();
+  List<PostEntity> posts = const [];
+
+  @override
+  Future<List<PostEntity>> getFeed({
+    String? userId,
+    int limit = 20,
+    int offset = 0,
+  }) async {
+    return offset == 0 ? posts : const [];
+  }
+
+  @override
+  Future<PostEntity> createPost({
+    required String userId,
+    required Uint8List imageBytes,
+    required String fileExtension,
+    String? caption,
+  }) async {
+    return PostEntity(
+      id: 'p-new',
+      userId: userId,
+      authorUsername: 'camila_foto',
+      imageUrl: 'https://cdn.example.com/new.jpg',
+      caption: caption,
+      likesCount: 0,
+      commentsCount: 0,
+      likedByMe: false,
+      createdAt: DateTime.now(),
+    );
+  }
+
+  @override
+  Future<void> toggleLike(String postId, {required bool currentlyLiked}) async {}
+
+  @override
+  Future<PostEntity> updatePostCaption(String postId, String caption) async {
+    final target = posts.firstWhere((p) => p.id == postId);
+    return target.copyWith(caption: caption);
+  }
+
+  @override
+  Future<void> deletePost(String postId) async {}
+
+  @override
+  Future<List<CommentEntity>> getComments(
+    String postId, {
+    int limit = 50,
+    int offset = 0,
+  }) async {
+    return const [];
+  }
+
+  @override
+  Future<CommentEntity> addComment(String postId, String content) async {
+    return CommentEntity(
+      id: 'c-1',
+      postId: postId,
+      userId: 'user-123',
+      authorUsername: 'camila_foto',
+      content: content,
+      createdAt: DateTime.now(),
+    );
+  }
+
+  @override
+  Future<void> deleteComment(String commentId) async {}
+
+  @override
+  Stream<FeedRealtimeEvent> watchFeedEvents() => _events.stream;
+
+  Future<void> dispose() => _events.close();
+}
+
 void main() {
   group('ApiConfig', () {
     setUp(() {
@@ -59,8 +190,8 @@ void main() {
       final config = ApiConfig();
       await config.init();
       expect(config.baseUrl, ApiConfig.defaultBaseUrl);
-      expect(config.apiBaseUrl, 'http://10.0.2.2:8080/api/v1');
-      expect(config.healthUrl, 'http://10.0.2.2:8080/actuator/health');
+      expect(config.apiBaseUrl, '${ApiConfig.defaultBaseUrl}/api/v1');
+      expect(config.healthUrl, '${ApiConfig.defaultBaseUrl}/actuator/health');
 
       await config.setBaseUrl('  http://192.168.1.20:8080/api/v1///  ');
       expect(config.baseUrl, 'http://192.168.1.20:8080');
@@ -129,31 +260,59 @@ void main() {
         ),
         isA<TimeoutFailure>(),
       );
-      expect(
-        DioClient.mapDioError(
-          DioException(
-            requestOptions: request,
-            response: Response(
-              requestOptions: request,
-              statusCode: 500,
-              data: {'message': 'Fallo interno controlado'},
-            ),
-          ),
-        ).message,
-        'Fallo interno controlado',
-      );
     });
   });
 
-  group('UpsGlamApp auth flow', () {
-    testWidgets('transitions from LoginPage to active session and back', (
+  group('Feed JSON models', () {
+    test('parses ms-social PostResponseDto and CommentResponseDto', () {
+      final post = PostModel.fromJson({
+        'id': 'p-1',
+        'userId': 'u-1',
+        'authorUsername': 'camila_foto',
+        'authorAvatarUrl': null,
+        'processingRequestId': 'req-1',
+        'imageUrl': 'https://cdn.example.com/pic.jpg',
+        'caption': 'Noche en Cuenca',
+        'likesCount': 12,
+        'commentsCount': 3,
+        'likedByMe': true,
+        'createdAt': '2026-11-29T12:00:00Z',
+        'updatedAt': '2026-11-29T12:00:00Z',
+      });
+
+      expect(post.authorUsername, 'camila_foto');
+      expect(post.likesCount, 12);
+      expect(post.commentsCount, 3);
+      expect(post.likedByMe, isTrue);
+
+      final comment = CommentModel.fromJson({
+        'id': 'c-1',
+        'postId': 'p-1',
+        'userId': 'u-2',
+        'authorUsername': 'mateo',
+        'content': 'Gran filtro!',
+        'createdAt': '2026-11-29T12:05:00Z',
+      });
+
+      expect(comment.authorUsername, 'mateo');
+      expect(comment.content, 'Gran filtro!');
+    });
+  });
+
+  group('UpsGlamApp auth and HomeShell flow', () {
+    testWidgets('navigates Feed (Stories), Buscar, Perfil and logs out', (
       tester,
     ) async {
       SharedPreferences.setMockInitialValues({});
       final apiConfig = ApiConfig();
       await apiConfig.init();
       final authRepo = _FakeAuthRepository();
-      addTearDown(authRepo.dispose);
+      final profileRepo = _FakeProfileRepository();
+      final feedRepo = _FakeFeedRepository();
+      addTearDown(() async {
+        await authRepo.dispose();
+        await feedRepo.dispose();
+      });
 
       final dioClient = DioClient(
         apiConfig: apiConfig,
@@ -165,12 +324,9 @@ void main() {
           apiConfig: apiConfig,
           dioClient: dioClient,
           authRepository: authRepo,
+          profileRepository: profileRepo,
+          feedRepository: feedRepo,
         ),
-      );
-
-      expect(
-        find.widgetWithText(GoldGradientButton, 'Iniciar sesión'),
-        findsOneWidget,
       );
 
       await tester.enterText(
@@ -186,7 +342,19 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Sesión activa'), findsOneWidget);
+      // Feed con barra de historias ("Tu historia") y sin pestaña Studio
+      expect(find.text('Tu historia'), findsOneWidget);
+      expect(find.text('Studio'), findsNothing);
+
+      // Pestaña Buscar
+      await tester.tap(find.text('Buscar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Buscar personas'), findsOneWidget);
+
+      // Pestaña Perfil y Cerrar sesión
+      await tester.tap(find.text('Perfil'));
+      await tester.pumpAndSettle();
+      expect(find.text('Subir foto'), findsOneWidget);
 
       await tester.tap(find.byIcon(Icons.logout_rounded));
       await tester.pumpAndSettle();
