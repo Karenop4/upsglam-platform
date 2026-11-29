@@ -1,22 +1,37 @@
-/**
- * Capa: Infrastructure (Web DTO)
- * Responsabilidad: Objetos de transferencia de datos validados para respuestas
- *   HTTP de publicaciones en el feed social referenciando processingRequestId.
- * Regla de Dependencia: Pertenece exclusivamente al adaptador web de
- *   Infrastructure (PostController). Tiene prohibido filtrarse hacia las capas
- *   Application o Domain.
- */
 package ec.edu.ups.social.infrastructure.adapter.in.web.dto;
 
-import java.time.Instant;
+import ec.edu.ups.social.domain.model.Post;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 public record PostResponseDto(
         UUID id,
         UUID userId,
+        String authorUsername,
+        String authorAvatarUrl,
         UUID processingRequestId,
         String imageUrl,
         String caption,
-        Instant createdAt
+        long likesCount,
+        long commentsCount,
+        boolean likedByMe,
+        OffsetDateTime createdAt,
+        OffsetDateTime updatedAt
 ) {
+    public static PostResponseDto fromDomain(Post post) {
+        return new PostResponseDto(
+                post.id(),
+                post.userId(),
+                post.authorUsername(),
+                post.authorAvatarUrl(),
+                post.processingRequestId(),
+                post.imageUrl(),
+                post.caption(),
+                post.likesCount(),
+                post.commentsCount(),
+                post.likedByMe(),
+                post.createdAt(),
+                post.updatedAt()
+        );
+    }
 }

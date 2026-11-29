@@ -1,23 +1,25 @@
-/**
- * Capa: Domain
- * Responsabilidad: Entidad de dominio de una publicación con referencia a la
- *   solicitud de procesamiento (processingRequestId), imagen procesada y
- *   propietario.
- * Regla de Dependencia: CERO dependencias de Spring, WebClient, Jackson o
- *   cualquier framework externo. Solo puede comunicarse con objetos de
- *   domain.model y tipos estándar de Java.
- */
 package ec.edu.ups.social.domain.model;
 
-import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
+/**
+ * Capa: Domain (Entity / Value Record)
+ * Responsabilidad: Publicación social enriquecida con metadatos del autor y
+ *   contadores de interacción para el feed. Java puro, cero Spring.
+ */
 public record Post(
         UUID id,
         UUID userId,
+        String authorUsername,
+        String authorAvatarUrl,
         UUID processingRequestId,
         String imageUrl,
         String caption,
-        Instant createdAt
+        long likesCount,
+        long commentsCount,
+        boolean likedByMe,
+        OffsetDateTime createdAt,
+        OffsetDateTime updatedAt
 ) {
 }

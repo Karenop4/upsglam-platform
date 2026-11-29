@@ -1,19 +1,15 @@
-/**
- * Capa: Domain
- * Responsabilidad: Entidad de dominio para reacciones (likes) con regla de
- *   unicidad usuario-post.
- * Regla de Dependencia: CERO dependencias de Spring, R2DBC, Jackson o cualquier
- *   framework externo. Solo puede importar clases estándar de Java y entidades
- *   de domain.model.
- */
 package ec.edu.ups.social.domain.model;
 
-import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
+/**
+ * Capa: Domain (Entity / Value Record)
+ * Responsabilidad: Reacción (like) única por combinación (postId, userId).
+ */
 public record Like(
         UUID postId,
         UUID userId,
-        Instant createdAt
+        OffsetDateTime createdAt
 ) {
 }

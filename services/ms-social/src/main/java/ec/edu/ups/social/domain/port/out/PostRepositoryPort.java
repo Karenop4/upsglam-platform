@@ -1,14 +1,22 @@
-/**
- * Capa: Domain (Outbound Port)
- * Responsabilidad: Puerto de salida para persistencia reactiva de publicaciones.
- * Regla de Dependencia: CERO dependencias de Spring, R2DBC o drivers de base de
- *   datos. Es invocado por Application (PostUseCaseImpl) e implementado en
- *   Infrastructure (PostR2dbcAdapter). Solo utiliza entidades de domain.model.
- */
 package ec.edu.ups.social.domain.port.out;
 
 import ec.edu.ups.social.domain.model.Post;
+import java.util.UUID;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
+/**
+ * Capa: Domain (Outbound Port - Post Persistence)
+ */
 public interface PostRepositoryPort {
-    // Esqueleto de contrato de salida para persistencia de publicaciones
+
+    Flux<Post> findFeed(UUID currentUserId, UUID filterUserId, int limit, int offset);
+
+    Mono<Post> create(UUID userId, UUID processingRequestId, String imageUrl, String caption);
+
+    Mono<Post> updateCaption(UUID postId, UUID userId, String caption);
+
+    Mono<Boolean> deleteByIdAndUserId(UUID postId, UUID userId);
+
+    Mono<Boolean> existsById(UUID postId);
 }

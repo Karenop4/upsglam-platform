@@ -1,16 +1,20 @@
-/**
- * Capa: Domain (Inbound Port)
- * Responsabilidad: Puerto de entrada para CRUD de publicaciones propias y feed
- *   cronológico.
- * Regla de Dependencia: CERO dependencias de Spring o frameworks externos.
- *   Define el contrato que implementa la capa Application (PostUseCaseImpl) y
- *   que invoca la capa Infrastructure (PostController). Solo conoce modelos de
- *   domain.model.
- */
 package ec.edu.ups.social.domain.port.in;
 
 import ec.edu.ups.social.domain.model.Post;
+import java.util.UUID;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
+/**
+ * Capa: Domain (Inbound Port - Post Use Case)
+ */
 public interface PostUseCasePort {
-    // Esqueleto de contrato de entrada para gestión de publicaciones y feed
+
+    Flux<Post> getFeed(UUID currentUserId, UUID filterUserId, int limit, int offset);
+
+    Mono<Post> createPost(UUID userId, UUID processingRequestId, String imageUrl, String caption);
+
+    Mono<Post> updatePostCaption(UUID postId, UUID userId, String caption);
+
+    Mono<Void> deletePost(UUID postId, UUID userId);
 }

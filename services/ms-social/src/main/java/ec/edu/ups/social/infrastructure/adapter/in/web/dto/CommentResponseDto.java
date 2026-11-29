@@ -1,20 +1,27 @@
-/**
- * Capa: Infrastructure (Web DTO)
- * Responsabilidad: Objeto de transferencia de datos para respuestas HTTP y
- *   eventos de comentarios en publicaciones.
- * Regla de Dependencia: Pertenece al adaptador web de Infrastructure
- *   (InteractionController). Prohibido filtrarse hacia Application o Domain.
- */
 package ec.edu.ups.social.infrastructure.adapter.in.web.dto;
 
-import java.time.Instant;
+import ec.edu.ups.social.domain.model.Comment;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 public record CommentResponseDto(
         UUID id,
         UUID postId,
         UUID userId,
+        String authorUsername,
+        String authorAvatarUrl,
         String content,
-        Instant createdAt
+        OffsetDateTime createdAt
 ) {
+    public static CommentResponseDto fromDomain(Comment comment) {
+        return new CommentResponseDto(
+                comment.id(),
+                comment.postId(),
+                comment.userId(),
+                comment.authorUsername(),
+                comment.authorAvatarUrl(),
+                comment.content(),
+                comment.createdAt()
+        );
+    }
 }
