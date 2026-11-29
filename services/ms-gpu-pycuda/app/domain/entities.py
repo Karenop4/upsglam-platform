@@ -8,7 +8,7 @@ Regla de Dependencia: CERO dependencias de FastAPI, PyCUDA, NumPy o librerías d
 """
 from dataclasses import dataclass
 from enum import Enum
-from typing import Tuple
+from typing import Optional, Tuple
 
 
 class TaskStatus(str, Enum):
@@ -20,9 +20,12 @@ class TaskStatus(str, Enum):
 
 @dataclass(frozen=True)
 class FilterParameters:
+    """Parámetros tal como llegan del cliente. None = no enviado (se usa el
+    valor por defecto del filtro definido en application/filter_registry.py)."""
+
     filter_type: str
-    kernel_size: int = 3
-    intensity: float = 1.0
+    kernel_size: Optional[int] = None
+    intensity: Optional[float] = None
 
 
 @dataclass(frozen=True)

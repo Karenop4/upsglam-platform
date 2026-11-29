@@ -31,36 +31,170 @@ servers:
 security:
   - supabaseBearer: []
 paths:
+  # ---------------------------------------------------------------------------
+  # Processing (ms-processing). Responsable: Andrés.
+  # Fuente de verdad de filtros/parámetros:
+  #   services/ms-gpu-pycuda/app/application/filter_registry.py
+  # ---------------------------------------------------------------------------
   /processing/filters:
     get:
       summary: Listar los 6 filtros CUDA disponibles y sus parámetros permitidos
+      description: >-
+        ms-processing reexpone el catálogo de GET /internal/gpu/filters. La app
+        usa `parameters` para construir los controles (sliders / selectores) y
+        no debe enviar parámetros que el filtro no declare.
+      operationId: listFilters
       tags:
         - Processing
       responses:
         '200':
           description: Catálogo de filtros (MEDIA, NITIDEZ, LAPLACIANO, UPS_IDENTITY, EXTRA_1, EXTRA_2)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FilterDescriptor'
   /processing/jobs:
     post:
-      summary: Solicitar procesamiento de imagen en GPU (PyCUDA)
+      summary: Procesar una imagen en GPU (PyCUDA) de forma síncrona
+      description: >-
+        Flujo: (1) validación barata en ms-processing (tamaño, magic bytes,
+        filtro conocido) -> 400 sin `jobId`; (2) se crea processing_requests
+        (QUEUED) y se sube la original a Storage `{userId}/originals/{jobId}.{ext}`;
+        (3) PROCESSING + llamada a /internal/gpu/process con `X-Request-Id = jobId`;
+        (4) se descarga el resultado, se sube a `{userId}/processed/{jobId}.png`,
+        se persisten gpu_metrics y el estado COMPLETED. Cualquier fallo desde (2)
+        deja el job en FAILED (con `jobId` en la respuesta) y nunca inventa
+        métricas. La respuesta 200 significa procesamiento COMPLETO (no solo
+        aceptado): el resultado ya es descargable en `processedImageUrl`.
+      operationId: submitProcessingJob
       tags:
         - Processing
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProcessingJobRequest'
+            encoding:
+              image:
+                contentType: image/jpeg, image/png, image/webp
       responses:
         '200':
-          description: Imagen procesada con métricas de GPU reales
+          description: Imagen procesada (status COMPLETED) con métricas de GPU reales
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessingJob'
         '400':
-          description: Formato real de imagen o parámetros inválidos
+          description: >-
+            INVALID_IMAGE (formato real no soportado / corrupto),
+            IMAGE_TOO_LARGE_DIMENSIONS, UNKNOWN_FILTER o INVALID_PARAMETERS.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessingError'
+        '413':
+          description: Archivo mayor que GPU_MAX_FILE_SIZE_MB (lo corta el Gateway, esquema GatewayError)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GatewayError'
         '429':
-          description: Cola de GPU llena (QueueCapacityExceededError)
+          description: GPU_QUEUE_FULL. Rechazo controlado; el job queda FAILED. Reintentar tras `Retry-After`.
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Segundos sugeridos antes de reintentar
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessingError'
+        '502':
+          description: GPU_PROCESSING_FAILED (error CUDA / kernel) o STORAGE_ERROR. Job FAILED.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessingError'
         '503':
-          description: GPU no disponible (GpuUnavailableError)
+          description: GPU_UNAVAILABLE (sin GPU / contexto CUDA) o GPU_QUEUE_TIMEOUT. Job FAILED.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessingError'
+        '504':
+          description: GPU_TIMEOUT (ms-gpu-pycuda no respondió a tiempo). Job FAILED.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessingError'
+  /processing/jobs/{jobId}:
+    get:
+      summary: Consultar un job propio (estado, imágenes, parámetros y métricas)
+      description: >-
+        Solo devuelve jobs del usuario autenticado (404 si es ajeno o no existe).
+        Lo usan la app para refrescar y la prueba de carga para verificar la
+        correspondencia solicitud/usuario/resultado.
+      operationId: getProcessingJob
+      tags:
+        - Processing
+      parameters:
+        - name: jobId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Job encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessingJob'
+        '404':
+          description: JOB_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessingError'
   /processing/history:
     get:
       summary: Consultar historial de processing_requests y gpu_metrics del usuario autenticado
+      description: Orden cronológico descendente (created_at). Incluye jobs FAILED con su error.
+      operationId: getProcessingHistory
       tags:
         - Processing
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/ProcessingStatus'
       responses:
         '200':
           description: Historial de procesamiento del usuario autenticado
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProcessingJob'
   /social/profile/me:
     get:
       summary: Obtener perfil del usuario autenticado
@@ -267,14 +401,142 @@ paths:
   # solo ms-processing puede invocarlos. Se documentan aquí como contrato
   # entre ms-processing y ms-gpu-pycuda.
   # ---------------------------------------------------------------------------
-  /internal/gpu/process:
-    post:
-      summary: Endpoint interno de ms-gpu-pycuda para ejecución de kernels CUDA
+  /internal/gpu/filters:
+    get:
+      summary: Catálogo de filtros generado desde FILTER_REGISTRY
+      operationId: internalListFilters
+      security: []
       tags:
         - Internal GPU
       responses:
         '200':
+          description: Lista de filtros y parámetros permitidos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FilterDescriptor'
+  /internal/gpu/process:
+    post:
+      summary: Endpoint interno de ms-gpu-pycuda para ejecución de kernels CUDA
+      description: >-
+        Valida formato real, dimensiones, tamaño y parámetros ANTES de tocar la
+        GPU. Pasa por ConcurrencyManager (semáforo GPU_MAX_CONCURRENT_TASKS +
+        cola acotada GPU_QUEUE_MAX_SIZE). La imagen se normaliza a RGB uint8;
+        el resultado se codifica siempre en PNG (sin pérdida, comparable en las
+        pruebas de corrección) y queda en TempResultStore durante
+        GPU_TEMP_RESULT_TTL_SECONDS para que ms-processing lo descargue.
+      operationId: internalProcess
+      security: []
+      tags:
+        - Internal GPU
+      parameters:
+        - name: X-Request-Id
+          in: header
+          required: true
+          description: UUID del processing_request creado por ms-processing (aparece en todos los logs GPU).
+          schema:
+            type: string
+            format: uuid
+        - name: X-User-Id
+          in: header
+          required: true
+          description: sub del JWT del usuario (solo trazabilidad en logs).
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ProcessingJobRequest'
+      responses:
+        '200':
           description: Imagen procesada, almacenada temporalmente y métricas de hardware CUDA
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GpuProcessResult'
+        '400':
+          description: INVALID_IMAGE, IMAGE_TOO_LARGE_DIMENSIONS, UNKNOWN_FILTER, INVALID_PARAMETERS
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GpuError'
+        '413':
+          description: IMAGE_TOO_LARGE_BYTES
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GpuError'
+        '429':
+          description: GPU_QUEUE_FULL (cola acotada llena, rechazo inmediato)
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GpuError'
+        '500':
+          description: GPU_PROCESSING_FAILED (error CUDA durante/tras el lanzamiento)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GpuError'
+        '503':
+          description: GPU_UNAVAILABLE o GPU_QUEUE_TIMEOUT (esperó más de GPU_TASK_TIMEOUT_SECONDS en cola)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GpuError'
+  /internal/gpu/results/{requestId}:
+    get:
+      summary: Descargar el resultado PNG temporal de una solicitud
+      operationId: internalGetResult
+      security: []
+      tags:
+        - Internal GPU
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Imagen resultante
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: RESULT_NOT_FOUND (inexistente o expirado por TTL)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GpuError'
+    delete:
+      summary: Liberar el resultado temporal una vez subido a Supabase Storage
+      operationId: internalDeleteResult
+      security: []
+      tags:
+        - Internal GPU
+      parameters:
+        - name: requestId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Eliminado (idempotente; también si ya expiró)
   /internal/gpu/health:
     get:
       summary: Diagnóstico general y disponibilidad de hardware NVIDIA CUDA
@@ -325,3 +587,279 @@ components:
         path:
           type: string
           example: /api/v1/social/posts
+    # -------------------------------------------------------------------------
+    # Processing / GPU (Andrés)
+    # -------------------------------------------------------------------------
+    FilterCode:
+      type: string
+      enum: [MEDIA, NITIDEZ, LAPLACIANO, UPS_IDENTITY, EXTRA_1, EXTRA_2]
+    ProcessingStatus:
+      type: string
+      enum: [QUEUED, PROCESSING, COMPLETED, FAILED]
+    ProcessingErrorCode:
+      type: string
+      enum:
+        - INVALID_IMAGE
+        - IMAGE_TOO_LARGE_BYTES
+        - IMAGE_TOO_LARGE_DIMENSIONS
+        - UNKNOWN_FILTER
+        - INVALID_PARAMETERS
+        - GPU_QUEUE_FULL
+        - GPU_QUEUE_TIMEOUT
+        - GPU_UNAVAILABLE
+        - GPU_PROCESSING_FAILED
+        - GPU_TIMEOUT
+        - STORAGE_ERROR
+        - JOB_NOT_FOUND
+        - RESULT_NOT_FOUND
+        - INTERRUPTED
+    FilterParameterDescriptor:
+      type: object
+      required: [name, type, default, min, max]
+      properties:
+        name:
+          type: string
+          enum: [kernelSize, intensity]
+        type:
+          type: string
+          enum: [int, float]
+        default:
+          type: number
+        min:
+          type: number
+        max:
+          type: number
+        allowedValues:
+          type: array
+          nullable: true
+          items:
+            type: number
+          example: [3, 5, 7, 9, 11, 13, 15]
+        description:
+          type: string
+    FilterDescriptor:
+      type: object
+      required: [code, displayName, kind, parameters]
+      properties:
+        code:
+          $ref: '#/components/schemas/FilterCode'
+        displayName:
+          type: string
+          example: Filtro de Media (Box Blur)
+        description:
+          type: string
+        kind:
+          type: string
+          enum:
+            - CONVOLUTION
+            - NONLINEAR_CONVOLUTION
+            - CONVOLUTION_AND_COLOR_TRANSFORM
+            - COLOR_TRANSFORM_AND_COMPOSITION
+        parameters:
+          type: array
+          description: Vacío si el filtro no admite parámetros (p. ej. LAPLACIANO).
+          items:
+            $ref: '#/components/schemas/FilterParameterDescriptor'
+    ProcessingJobRequest:
+      type: object
+      required: [image, filterCode]
+      properties:
+        image:
+          type: string
+          format: binary
+          description: JPEG, PNG o WEBP (se valida por magic bytes, no por extensión).
+        filterCode:
+          $ref: '#/components/schemas/FilterCode'
+        kernelSize:
+          type: integer
+          description: Solo si el filtro lo declara. Omitido = valor por defecto.
+        intensity:
+          type: number
+          format: float
+          description: Solo si el filtro lo declara. Omitido = valor por defecto.
+    FilterParameters:
+      type: object
+      description: Parámetros efectivos (los enviados + defaults del filtro).
+      properties:
+        kernelSize:
+          type: integer
+          example: 5
+        intensity:
+          type: number
+          example: 1.0
+    Dim3:
+      type: object
+      required: [x, y, z]
+      properties:
+        x:
+          type: integer
+          example: 16
+        y:
+          type: integer
+          example: 16
+        z:
+          type: integer
+          example: 1
+    GpuMetrics:
+      type: object
+      description: >-
+        Medidas reales del lanzamiento. totalThreads = grid.x*grid.y*grid.z *
+        block.x*block.y*block.z (incluye hilos fuera de la imagen que retornan
+        en el guard). kernelTimeMs se mide con eventos CUDA (record +
+        synchronize) y cubre solo el/los kernel(s), no transferencias.
+      required: [imageWidth, imageHeight, blockDim, gridDim, totalThreads, kernelTimeMs]
+      properties:
+        imageWidth:
+          type: integer
+          example: 1920
+        imageHeight:
+          type: integer
+          example: 1080
+        blockDim:
+          $ref: '#/components/schemas/Dim3'
+        gridDim:
+          $ref: '#/components/schemas/Dim3'
+        totalThreads:
+          type: integer
+          format: int64
+          example: 2088960
+        kernelTimeMs:
+          type: number
+          format: double
+          example: 1.734
+        transferTimeMs:
+          type: number
+          format: double
+          description: Host->Device + Device->Host (eventos CUDA).
+        queueWaitMs:
+          type: number
+          format: double
+          description: Espera en ConcurrencyManager antes de obtener la GPU.
+        deviceName:
+          type: string
+          example: NVIDIA GeForce RTX 4060
+    ProcessingJob:
+      type: object
+      required: [id, userId, filterCode, parameters, status, originalImageUrl, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: processing_requests.id (= X-Request-Id en logs GPU)
+        userId:
+          type: string
+          format: uuid
+        filterCode:
+          $ref: '#/components/schemas/FilterCode'
+        parameters:
+          $ref: '#/components/schemas/FilterParameters'
+        status:
+          $ref: '#/components/schemas/ProcessingStatus'
+        originalImageUrl:
+          type: string
+          format: uri
+        processedImageUrl:
+          type: string
+          format: uri
+          nullable: true
+        errorCode:
+          allOf:
+            - $ref: '#/components/schemas/ProcessingErrorCode'
+          nullable: true
+        errorMessage:
+          type: string
+          nullable: true
+        gpuMetrics:
+          allOf:
+            - $ref: '#/components/schemas/GpuMetrics'
+          nullable: true
+          description: null si el fallo ocurrió antes del lanzamiento del kernel.
+        totalTimeMs:
+          type: number
+          format: double
+          nullable: true
+          description: Tiempo extremo a extremo medido en ms-processing (subidas + GPU + persistencia).
+        createdAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+    ProcessingError:
+      type: object
+      required: [status, errorCode, message, metricsAvailable, timestamp]
+      properties:
+        jobId:
+          type: string
+          format: uuid
+          nullable: true
+          description: null si se rechazó antes de crear el processing_request.
+        status:
+          type: string
+          enum: [FAILED]
+        errorCode:
+          $ref: '#/components/schemas/ProcessingErrorCode'
+        message:
+          type: string
+          example: "'kernelSize'=4 no permitido para MEDIA. Valores: [3, 5, 7, 9, 11, 13, 15]."
+        metricsAvailable:
+          type: boolean
+          description: false cuando el kernel no llegó a lanzarse (nunca se inventan valores).
+        timestamp:
+          type: string
+          format: date-time
+    GpuProcessResult:
+      type: object
+      required: [requestId, status, filterCode, parameters, gpuMetrics, result]
+      properties:
+        requestId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [COMPLETED]
+        filterCode:
+          $ref: '#/components/schemas/FilterCode'
+        parameters:
+          $ref: '#/components/schemas/FilterParameters'
+        gpuMetrics:
+          $ref: '#/components/schemas/GpuMetrics'
+        result:
+          type: object
+          required: [contentType, width, height, sizeBytes, downloadPath]
+          properties:
+            contentType:
+              type: string
+              enum: [image/png]
+            width:
+              type: integer
+            height:
+              type: integer
+            sizeBytes:
+              type: integer
+            downloadPath:
+              type: string
+              example: /internal/gpu/results/3f6c1b9e-6a51-4c1e-9d0f-2f8f1c7d2b10
+    GpuError:
+      type: object
+      required: [status, errorCode, message, metricsAvailable]
+      properties:
+        requestId:
+          type: string
+          format: uuid
+          nullable: true
+        status:
+          type: string
+          enum: [FAILED]
+        errorCode:
+          $ref: '#/components/schemas/ProcessingErrorCode'
+        message:
+          type: string
+        metricsAvailable:
+          type: boolean
+        gpuMetrics:
+          allOf:
+            - $ref: '#/components/schemas/GpuMetrics'
+          nullable: true
+          description: Solo presente si el fallo ocurrió después del lanzamiento.
