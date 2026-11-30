@@ -30,8 +30,8 @@ Flujo de una solicitud en `ImageProcessorUseCase`:
 
 - **HTTP:** el servicio corre en un único proceso uvicorn y un event loop. Atiende muchas conexiones a la vez porque la decodificación y la GPU corren en hilos aparte.
 - **Kernels:** se permiten hasta 4 solicitudes simultáneas en la GPU, cada una en su stream. Eso **no garantiza** que 4 kernels se ejecuten a la vez: un kernel de una imagen grande ocupa todos los SM, y el planificador del hardware los superpone solo si sobran recursos. Lo que sí se superpone son las copias H2D/D2H de una solicitud con el kernel de otra (motor de copia independiente).
-- **Medición de referencia** (RTX 3050 Laptop, EXTRA_2, 1024×1024, 300 ejecuciones): el kernel tarda ~0,13 ms (mediana) y las transferencias ~0,62 ms. El cálculo es una fracción pequeña del tiempo total; a mayor carga dominan la espera en cola, la codificación PNG y la red.
-- **Aislamiento:** ningún buffer se comparte entre solicitudes. El único estado compartido es de solo lectura: módulos compilados y el logo UPS en VRAM. `tests/test_gpu_kernels.py` envía 12 imágenes distintas a la vez y verifica que cada `requestId` recibe su propio resultado correcto.
+- **Medición de referencia** (RTX 3050 Laptop, 1024×1024, 300 ejecuciones, medianas): el kernel tarda ~0,36 ms en EXTRA_2 (Pixel art, N = 32) y ~0,22 ms en UPS_IDENTITY, mientras que las transferencias H2D + D2H tardan ~0,63–0,72 ms. El cálculo es una fracción pequeña del tiempo total; a mayor carga dominan la espera en cola, la codificación PNG y la red.
+- **Aislamiento:** ningún buffer se comparte entre solicitudes. El único estado compartido es de solo lectura: módulos compilados y el logo UPS en VRAM. `tests/test_gpu_kernels.py` envía 12 imágenes distintas a la vez y verifica que cada `requestId` recibe su propio resultado, idéntico a la referencia.
 
 ### Errores CUDA y recuperación
 

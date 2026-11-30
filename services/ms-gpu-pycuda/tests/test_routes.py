@@ -48,7 +48,7 @@ class FakeExecutor:
     def filter_status(self, specs):
         return {s.code: "READY" for s in specs}
 
-    def execute(self, spec, pixels, kernel_args):
+    def execute(self, spec, pixels, launch):
         if self.fail:
             raise GpuProcessingError("fallo simulado", launched=True)
         h, w, _ = pixels.shape

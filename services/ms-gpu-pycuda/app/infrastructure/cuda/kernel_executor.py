@@ -11,15 +11,15 @@ Responsabilidad: Implementación PyCUDA de KernelExecutorPort:
 Regla de Dependencia: Puede importar pycuda, numpy y Pillow (solo para decodificar
   assets). Implementa el puerto definido en Application; no conoce HTTP.
 
-Distribución de trabajo: block = FilterSpec.block (16x16x1 = 256 hilos, múltiplo
-de 32 para warps completos); grid = (ceil(W/bx), ceil(H/by), 1). Un hilo por
-píxel; los hilos sobrantes del último bloque salen por el guard de límites y se
-cuentan en total_threads porque sí se lanzan.
+Distribución de trabajo: block = LaunchConfig.block (16x16x1 = 256 hilos,
+múltiplo de 32 para warps completos); grid = (ceil(W/bx), ceil(H/by), 1) salvo
+que el filtro defina grid_for (EXTRA_2: un bloque por celda). Un hilo por píxel; los hilos sobrantes del
+último bloque salen por el guard de límites y se cuentan en total_threads porque
+sí se lanzan.
 """
 from __future__ import annotations
 
 import logging
-import math
 from pathlib import Path
 from typing import Dict, Iterable, Tuple
 
@@ -28,7 +28,7 @@ import pycuda.driver as cuda
 from pycuda.compiler import SourceModule
 from PIL import Image
 
-from app.application.filter_registry import FilterSpec, Number
+from app.application.filter_registry import FilterSpec, LaunchConfig
 from app.domain.entities import GpuMetrics
 from app.domain.exceptions import GpuProcessingError, GpuUnavailableError
 from app.infrastructure.cuda.context_manager import CudaContextManager
@@ -76,7 +76,11 @@ class PyCudaKernelExecutor:
             for source_file in sorted({s.source_file for s in specs}):
                 path = self._kernels_dir / source_file
                 try:
-                    self._modules[source_file] = SourceModule(path.read_text(encoding="utf-8"), no_extern_c=True)
+                    # PyCUDA escribe el fuente con la codificación del sistema
+                    # (cp1252 en Windows): se normaliza a ASCII para que los
+                    # comentarios con tildes o símbolos (√, Σ) no impidan compilar.
+                    source = path.read_text(encoding="utf-8").encode("ascii", "replace").decode("ascii")
+                    self._modules[source_file] = SourceModule(source, no_extern_c=True)
                     log.info("KERNEL_COMPILED file=%s", source_file)
                 except Exception as exc:
                     self._compile_errors[source_file] = str(exc).strip().splitlines()[-1][:300]
@@ -113,7 +117,7 @@ class PyCudaKernelExecutor:
         self,
         spec: FilterSpec,
         pixels: np.ndarray,
-        kernel_args: Tuple[Tuple[str, Number], ...],
+        launch: LaunchConfig,
     ) -> Tuple[np.ndarray, GpuMetrics]:
         if self._corrupted:
             raise GpuUnavailableError(f"Contexto CUDA inutilizable tras un error previo: {self._corrupted}. Reinicie el servicio.")
@@ -129,10 +133,10 @@ class PyCudaKernelExecutor:
             raise GpuProcessingError(f"Recursos gráficos no cargados para {spec.code}: {', '.join(missing)}.")
 
         height, width, channels = pixels.shape
-        bx, by, bz = spec.block
-        grid = (math.ceil(width / bx), math.ceil(height / by), 1)
+        bx, by, bz = launch.block
+        grid = launch.grid(width, height)
         total_threads = grid[0] * grid[1] * grid[2] * bx * by * bz
-        scalars = [_NUMPY_TYPES[c_type](value) for c_type, value in kernel_args]
+        scalars = [_NUMPY_TYPES[c_type](value) for c_type, value in launch.kernel_args]
         asset_args = [arg for name in spec.assets for arg in self._assets[name].launch_args()]
 
         launched = False

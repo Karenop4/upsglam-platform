@@ -30,8 +30,9 @@ from typing import Mapping, Optional, Protocol, Tuple
 from app.application.concurrency_manager import ConcurrencyManager
 from app.application.filter_registry import (
     FilterSpec,
+    LaunchConfig,
     Number,
-    build_kernel_args,
+    build_launch,
     resolve_parameters,
 )
 from app.domain.entities import FilterParameters, GpuMetrics
@@ -63,7 +64,7 @@ class KernelExecutorPort(Protocol):
         self,
         spec: FilterSpec,
         pixels: object,
-        kernel_args: Tuple[Tuple[str, Number], ...],
+        launch: LaunchConfig,
     ) -> Tuple[object, GpuMetrics]: ...
 
 
@@ -110,16 +111,16 @@ class ImageProcessorUseCase:
         self._gpu_pool.shutdown(wait=True)
 
     @staticmethod
-    def prepare(params: FilterParameters) -> Tuple[FilterSpec, Mapping[str, Number], Tuple[Tuple[str, Number], ...]]:
-        """Valida filtro + parámetros (antes de tocar la GPU) y arma los argumentos del kernel."""
+    def prepare(params: FilterParameters) -> Tuple[FilterSpec, Mapping[str, Number], LaunchConfig]:
+        """Valida filtro + parámetros (antes de tocar la GPU) y arma argumentos y bloque del kernel."""
         spec, resolved = resolve_parameters(params)
-        return spec, resolved, build_kernel_args(spec, resolved)
+        return spec, resolved, build_launch(spec, resolved)
 
     async def process(self, request_id: str, user_id: str, raw_bytes: bytes, params: FilterParameters) -> ProcessOutcome:
         ctx = f"request_id={request_id} user_id={user_id} filter={params.filter_type!r:.40}"
         stage = "VALIDATION"
         try:
-            spec, resolved, kernel_args = self.prepare(params)
+            spec, resolved, launch = self.prepare(params)
             validate_file_size(len(raw_bytes), self._max_file_bytes)
             validate_magic_bytes(raw_bytes)
             image = await asyncio.to_thread(self._codec.decode, raw_bytes)
@@ -131,7 +132,7 @@ class ImageProcessorUseCase:
                 stage = "GPU"
                 loop = asyncio.get_running_loop()
                 output, metrics = await loop.run_in_executor(
-                    self._gpu_pool, self._kernel_executor.execute, spec, image.pixels, kernel_args
+                    self._gpu_pool, self._kernel_executor.execute, spec, image.pixels, launch
                 )
             metrics = replace(metrics, queue_wait_ms=queue_wait_ms)
 
