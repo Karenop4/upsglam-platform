@@ -48,8 +48,8 @@ class FilterKind(str, Enum):
 
     CONVOLUTION = "CONVOLUTION"
     NONLINEAR_CONVOLUTION = "NONLINEAR_CONVOLUTION"
-    CONVOLUTION_AND_COLOR_TRANSFORM = "CONVOLUTION_AND_COLOR_TRANSFORM"
-    COLOR_TRANSFORM_AND_COMPOSITION = "COLOR_TRANSFORM_AND_COMPOSITION"
+    REDUCTION_AND_COLOR_QUANTIZATION = "REDUCTION_AND_COLOR_QUANTIZATION"
+    HALFTONE_AND_COMPOSITION = "HALFTONE_AND_COMPOSITION"
 
 
 @dataclass(frozen=True)
@@ -85,12 +85,19 @@ class FilterSpec:
     kernel_args: Tuple[KernelArg, ...] = ()
     assets: Tuple[str, ...] = ()   # nombres lógicos, p. ej. "ups_logo" -> assets/ups_logo.png
     block: Tuple[int, int, int] = (16, 16, 1)
+    # Opcional: grid que depende de los parámetros y del tamaño de la imagen
+    # (p. ej. un bloque por celda en EXTRA_2). Firma: (params, width, height).
+    # Si es None: grid = (ceil(W/bx), ceil(H/by), 1), un hilo por píxel.
+    grid_for: Optional[Callable[[Mapping[str, Number], int, int], Tuple[int, int, int]]] = None
     owner: str = ""
     description: str = ""
     param_index: Dict[str, ParamSpec] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "param_index", {p.name: p for p in self.params})
+        if self.block[0] * self.block[1] * self.block[2] > 1024:
+            raise ValueError(f"Bloque {self.block} de {self.code} excede 1024 hilos.")
+
 
 
 # ---------------------------------------------------------------------------
@@ -101,6 +108,16 @@ _ODD_SIZES = (3, 5, 7, 9, 11, 13, 15)
 
 def _intensity(default: float, minimum: float, maximum: float, description: str) -> ParamSpec:
     return ParamSpec("intensity", "float", default, minimum, maximum, description=description)
+
+
+def pixel_art_cell_size(cells_long_side: int, width: int, height: int) -> int:
+    """Lado S de la celda de EXTRA_2 (misma fórmula entera que pixel_art_kernel.cu)."""
+    return (max(width, height) + cells_long_side - 1) // cells_long_side
+
+
+def _pixel_art_grid(cells_long_side: int, width: int, height: int) -> Tuple[int, int, int]:
+    s = pixel_art_cell_size(cells_long_side, width, height)
+    return ((width + s - 1) // s, (height + s - 1) // s, 1)
 
 
 # ---------------------------------------------------------------------------
@@ -158,26 +175,38 @@ FILTER_REGISTRY: Dict[str, FilterSpec] = {
         # ---------------- Andrés ----------------
         FilterSpec(
             code="UPS_IDENTITY",
-            display_name="Identidad UPS (Institucional)",
-            kind=FilterKind.COLOR_TRANSFORM_AND_COMPOSITION,
+            display_name="Semitono UPS (Institucional)",
+            kind=FilterKind.HALFTONE_AND_COMPOSITION,
             source_file="ups_identity_kernel.cu",
             function_name="ups_identity_filter_kernel",
-            params=(_intensity(0.85, 0.0, 1.0, "Fuerza de la mezcla duotono Azul/Oro UPS."),),
-            kernel_args=(KernelArg("intensity", "float32", lambda p: float(p["intensity"])),),
+            params=(
+                ParamSpec("kernelSize", "int", 10, 6, 24,
+                          description="Tamaño en píxeles de la celda del semitono (grilla a 45°)."),
+                _intensity(0.85, 0.0, 1.0, "Opacidad de la placa institucional con el logo UPS."),
+            ),
+            kernel_args=(
+                KernelArg("cell_size", "int32", lambda p: int(p["kernelSize"])),
+                KernelArg("logo_opacity", "float32", lambda p: float(p["intensity"])),
+            ),
             assets=("ups_logo",),
             owner="Andrés",
-            description="Duotono Azul/Oro UPS + viñeta radial + composición alfa del logo.",
+            description="Puntos de semitono azul UPS sobre papel dorado + placa con el logo UPS.",
         ),
         FilterSpec(
             code="EXTRA_2",
-            display_name="Filtro Relieve Cálido (Emboss Sepia)",
-            kind=FilterKind.CONVOLUTION_AND_COLOR_TRANSFORM,
-            source_file="emboss_sepia_kernel.cu",
-            function_name="emboss_sepia_filter_kernel",
-            params=(_intensity(1.0, 0.1, 3.0, "Profundidad del relieve direccional."),),
-            kernel_args=(KernelArg("intensity", "float32", lambda p: float(p["intensity"])),),
+            display_name="Pixel Art (Mosaico)",
+            kind=FilterKind.REDUCTION_AND_COLOR_QUANTIZATION,
+            source_file="pixel_art_kernel.cu",
+            function_name="pixel_art_filter_kernel",
+            params=(
+                ParamSpec("kernelSize", "int", 80, 32, 160, (32, 48, 64, 80, 96, 128, 160),
+                          "Resolución del pixel art: número de bloques en el lado largo de la imagen."),
+            ),
+            kernel_args=(KernelArg("cells_long_side", "int32", lambda p: int(p["kernelSize"])),),
+            # Un bloque CUDA (16x16 hilos) por celda de S x S, S = ceil(max(W,H)/N).
+            grid_for=lambda p, w, h: _pixel_art_grid(int(p["kernelSize"]), w, h),
             owner="Andrés",
-            description="Emboss direccional (+128) seguido de matriz tonal sepia.",
+            description="Promedio por celda (reducción en memoria compartida) + paleta de 12 bits (16 niveles por canal).",
         ),
     )
 }
@@ -248,6 +277,26 @@ def resolve_parameters(params: FilterParameters) -> Tuple[FilterSpec, Dict[str, 
 def build_kernel_args(spec: FilterSpec, resolved: Mapping[str, Number]) -> Tuple[Tuple[str, Number], ...]:
     """Argumentos escalares extra en el orden de la firma, como pares (c_type, valor)."""
     return tuple((arg.c_type, arg.resolve(resolved)) for arg in spec.kernel_args)
+
+
+def build_launch(spec: FilterSpec, resolved: Mapping[str, Number]) -> "LaunchConfig":
+    """Argumentos extra, bloque y cálculo de grid para un lanzamiento concreto."""
+    params = dict(resolved)
+    grid_for = (lambda w, h: spec.grid_for(params, w, h)) if spec.grid_for else None
+    return LaunchConfig(build_kernel_args(spec, resolved), spec.block, grid_for)
+
+
+@dataclass(frozen=True)
+class LaunchConfig:
+    kernel_args: Tuple[Tuple[str, Number], ...]
+    block: Tuple[int, int, int]
+    grid_for: Optional[Callable[[int, int], Tuple[int, int, int]]] = None
+
+    def grid(self, width: int, height: int) -> Tuple[int, int, int]:
+        if self.grid_for is not None:
+            return self.grid_for(width, height)
+        bx, by, _ = self.block
+        return ((width + bx - 1) // bx, (height + by - 1) // by, 1)
 
 
 def describe_catalog() -> list:

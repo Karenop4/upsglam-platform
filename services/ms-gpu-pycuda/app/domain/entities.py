@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Optional, Tuple
 
+Dim3 = Tuple[int, int, int]
+
 
 class TaskStatus(str, Enum):
     QUEUED = "QUEUED"
@@ -30,12 +32,37 @@ class FilterParameters:
 
 @dataclass(frozen=True)
 class GpuMetrics:
+    """Mediciones reales de un lanzamiento (eventos CUDA + sincronización).
+
+    total_threads = prod(grid_dim) * prod(block_dim): incluye los hilos que
+    caen fuera de la imagen y retornan en el guard de límites.
+    """
+
     width: int
     height: int
-    block_dim: Tuple[int, int, int]
-    grid_dim: Tuple[int, int, int]
+    block_dim: Dim3
+    grid_dim: Dim3
     total_threads: int
     kernel_time_ms: float
+    transfer_time_ms: Optional[float] = None
+    queue_wait_ms: Optional[float] = None
+    device_name: Optional[str] = None
+
+    def to_dict(self) -> dict:
+        def dim(d: Dim3) -> dict:
+            return {"x": d[0], "y": d[1], "z": d[2]}
+
+        return {
+            "imageWidth": self.width,
+            "imageHeight": self.height,
+            "blockDim": dim(self.block_dim),
+            "gridDim": dim(self.grid_dim),
+            "totalThreads": self.total_threads,
+            "kernelTimeMs": round(self.kernel_time_ms, 4),
+            "transferTimeMs": None if self.transfer_time_ms is None else round(self.transfer_time_ms, 4),
+            "queueWaitMs": None if self.queue_wait_ms is None else round(self.queue_wait_ms, 3),
+            "deviceName": self.device_name,
+        }
 
 
 @dataclass

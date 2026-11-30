@@ -659,8 +659,8 @@ components:
           enum:
             - CONVOLUTION
             - NONLINEAR_CONVOLUTION
-            - CONVOLUTION_AND_COLOR_TRANSFORM
-            - COLOR_TRANSFORM_AND_COMPOSITION
+            - REDUCTION_AND_COLOR_QUANTIZATION
+            - HALFTONE_AND_COMPOSITION
         parameters:
           type: array
           description: Vacío si el filtro no admite parámetros (p. ej. LAPLACIANO).

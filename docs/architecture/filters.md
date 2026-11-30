@@ -15,8 +15,8 @@ Regla de Dependencia: Referencia técnica para los archivos .cu en
 | `NITIDEZ` | `sharpen_kernel.cu` | `sharpen_filter_kernel` | Convolución | `intensity` 1.0 · [0.1, 5.0] | Karen |
 | `LAPLACIANO` | `laplacian_kernel.cu` | `laplacian_filter_kernel` | Convolución | — | Karen |
 | `EXTRA_1` | `sobel_kernel.cu` | `sobel_gradient_filter_kernel` | Convolución no lineal | `intensity` 1.0 · [0.1, 5.0] | Karen |
-| `UPS_IDENTITY` | `ups_identity_kernel.cu` | `ups_identity_filter_kernel` | Transformación de color + composición | `intensity` 0.85 · [0.0, 1.0] + asset `ups_logo` | Andrés |
-| `EXTRA_2` | `emboss_sepia_kernel.cu` | `emboss_sepia_filter_kernel` | Convolución + transformación de color | `intensity` 1.0 · [0.1, 3.0] | Andrés |
+| `UPS_IDENTITY` | `ups_identity_kernel.cu` | `ups_identity_filter_kernel` | Semitono (geométrica + color) + composición | `kernelSize` 10 · [6, 24] (celda) · `intensity` 0.85 · [0, 1] (opacidad de la placa con el logo) + asset `ups_logo` | Andrés |
+| `EXTRA_2` | `pixel_art_kernel.cu` | `pixel_art_filter_kernel` | Reducción + cuantización de color | `kernelSize` 80 · {32, 48, 64, 80, 96, 128, 160} (bloques en el lado largo) → `int cells_long_side` | Andrés |
 
 ## Contrato de firma fija
 
@@ -35,7 +35,7 @@ extern "C" __global__ void <function_name>(
 );
 ```
 
-- Lanzamiento 2D: `block = (16,16,1)`, `grid = (ceil(w/16), ceil(h/16), 1)`; un hilo por píxel.
+- Lanzamiento 2D: `block = (16,16,1)`, `grid = (ceil(w/16), ceil(h/16), 1)`; un hilo por píxel. Un filtro puede definir `grid_for(params, w, h)` (EXTRA_2: un bloque por celda).
 - Cada kernel debe proteger el acceso con `if (x >= width || y >= height) return;`.
 - `totalThreads = grid.x·grid.y·grid.z · block.x·block.y·block.z` (incluye los hilos del guard).
 - Para conectar un kernel solo se edita su `.cu` y su entrada en `FILTER_REGISTRY`.
@@ -49,9 +49,39 @@ extern "C" __global__ void <function_name>(
 1. **`MEDIA`**: suavizado por promedio aritmético en una ventana $(2r+1)\times(2r+1)$.
 2. **`NITIDEZ`**: realce de altas frecuencias ponderado por `intensity`.
 3. **`LAPLACIANO`**: operador diferencial de segundo orden $\nabla^2 I$ para detectar bordes en todas las direcciones.
-4. **`UPS_IDENTITY`**: efecto institucional obligatorio de la Universidad Politécnica Salesiana. Hace un mapeo cromático duotono (Azul UPS `#002855` y Dorado UPS `#F2A900`), aplica una viñeta radial y superpone con mezcla alfa el sello o logo institucional (`assets/ups_logo.png`). Todo ocurre en la GPU; Pillow solo decodifica el logo una vez.
+4. **`UPS_IDENTITY`**, Semitono UPS (implementado). Efecto institucional obligatorio: transformación geométrica y de color, más composición. **No es una convolución.**
+   - **Semitono (un hilo por píxel):**
+     - Se rota la grilla 45°: $u = (x+y)/\sqrt2$, $v = (y-x)/\sqrt2$, con celdas de $S$ = `kernelSize` px.
+     - En el centro de cada celda se mide la luminancia media 3×3, $Y = 0.299R + 0.587G + 0.114B$, y la oscuridad $k = 1 - Y/255$.
+     - Radio del punto: $r = 0.59\,S\,\sqrt{k}$, de modo que el área del punto es proporcional a la oscuridad.
+     - Cobertura con antialiasing: $\mathrm{cov} = \mathrm{clamp}(r + 0.5 - d, 0, 1)\cdot\min(1, 2r)$.
+     - Color: $	ext{papel} + \mathrm{cov}\cdot(	ext{tinta} - 	ext{papel})$, con tinta = Azul UPS `#002855` y papel = 28 % Dorado UPS `#F2A900` + 72 % blanco.
+   - **Placa institucional con el logo** (esquina inferior derecha):
+     - La caja del logo mide el 30 % del ancho, con el alto según la proporción del logo. La placa agrega un margen interno del 6 % y queda a un margen exterior del 3 % del lado menor.
+     - Composición: placa $= 	ext{papel} + (A/255)\,(	ext{logo} - 	ext{papel})$, con el logo RGBA muestreado de forma **bilineal en la GPU**. Luego salida $= c + 	ext{intensity}\cdot(	ext{placa} - c)$.
+     - La placa de papel hace que el logo azul contraste con los puntos azules. Fuera de la placa la salida no cambia.
+   - **Bordes:** clamp-to-edge al muestrear el centro de las celdas del borde.
+   - **Tipos:** float32 en coordenadas y mezcla; la salida se satura y se redondea.
+   - **Resultados conocidos:**
+     - Imagen blanca con opacidad 0: todo papel, $(251, 231, 184)$.
+     - Imagen negra: más del 75 % de los píxeles son tinta exacta, $(0, 40, 85)$.
+     - Con un logo rojo opaco y opacidad 0.5: solo cambia la placa calculada, y lo hace según la regla de mezcla (±1).
 5. **`EXTRA_1`**: operador no lineal que calcula la magnitud del gradiente de Sobel, $G = \sqrt{G_x^2 + G_y^2}$. No es una máscara lineal única, sino la combinación cuadrática de dos derivadas direccionales.
-6. **`EXTRA_2`**: relieve direccional (Emboss con offset de luminancia +128) combinado con una matriz tonal sepia en cada hilo.
+6. **`EXTRA_2`**, Pixel Art / mosaico (implementado). Reducción por bloque más cuantización de color. **No es una convolución.**
+   - **Tamaño de celda relativo a la imagen:** $S = \lceil \max(W,H) / N ceil$, con $N$ = `kernelSize` = número de bloques en el lado largo. Por ejemplo, una foto de 4000×3000 con $N = 80$ (el valor por defecto) da celdas de 50 px y 80×60 bloques. Así el efecto se ve igual en cualquier resolución.
+   - **Distribución del trabajo:**
+     - Un bloque CUDA de 16×16 = 256 hilos por celda, con grid = (⌈W/S⌉, ⌈H/S⌉, 1).
+     - Como $S$ puede superar 16, cada hilo recorre la celda con paso 16 en x e y. Los hilos de un warp leen píxeles consecutivos, así que el acceso es coalescido. Cada hilo acumula una suma parcial en registros.
+   - **Reducción en memoria compartida:**
+     - Las 256 sumas parciales van a `__shared__`.
+     - Una reducción en árbol de 8 pasos con `__syncthreads()` obtiene la suma de la celda.
+     - Cada píxel se lee y se escribe una sola vez.
+   - **Cuantización a 16 niveles por canal** (4096 colores, la "paleta de 12 bits" de las computadoras retro). Conserva los tonos con el escalonado del pixel art. En aritmética entera exacta:
+
+     $	ext{nivel} = \lfloor(30\,\Sigma + 255\,n)/(510\,n)floor$ y salida $= 17\cdot	ext{nivel} \in \{0, 17, …, 255\}$. Las sumas son `long long`.
+   - **Bordes:** las celdas incompletas del borde promedian solo sus $n$ píxeles reales.
+   - **Resultado conocido:** una imagen uniforme de valor 100 da 102.
+   - **Validación:** igualdad **exacta** con una referencia NumPy en 6 casos: 1×1, 17×33, 64×50, 300×257, 1280×720 (celdas de 40 px, mayores que el bloque) y 333×1000. Ver `tests/test_gpu_kernels.py`.
 
 > Pendiente por kernel (cada responsable): coeficientes, tratamiento de bordes,
 > tipos numéricos/saturación y la prueba con entrada pequeña de resultado conocido.
