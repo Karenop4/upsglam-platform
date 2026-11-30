@@ -107,6 +107,8 @@ services:
       # del historial usan el JWT del usuario (RLS por dueño).
       - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY:?SUPABASE_SERVICE_ROLE_KEY es obligatorio}
       - MS_GPU_URL=http://ms-gpu-pycuda:8000
+      - GPU_MAX_FILE_SIZE_MB=${GPU_MAX_FILE_SIZE_MB:-10}
+      - GPU_RESPONSE_TIMEOUT=${GPU_RESPONSE_TIMEOUT:-40s}
     healthcheck:
       <<: *java-healthcheck
       test: ["CMD", "curl", "-fsS", "http://localhost:8082/actuator/health/readiness"]
