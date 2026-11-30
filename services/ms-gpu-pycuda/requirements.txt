@@ -2,13 +2,14 @@
 # Capa: Infrastructure (Python Dependencies)
 # Responsabilidad: Declarar las dependencias del microservicio GPU (FastAPI,
 #   Uvicorn, Pillow, NumPy y PyCUDA, compilado contra la imagen base CUDA devel).
+#   Versiones fijadas = las validadas en las pruebas (tests/).
 # Regla de Dependencia: Consumido durante el build del Dockerfile de
 #   ms-gpu-pycuda.
 # ==============================================================================
 
-fastapi>=0.115.0
-uvicorn[standard]>=0.30.0
-python-multipart>=0.0.9
-numpy>=1.26.4
-pillow>=10.4.0
-pycuda>=2025.1
+fastapi==0.128.0
+uvicorn[standard]==0.40.0
+python-multipart==0.0.22
+numpy==2.4.1
+pillow==13.0.0
+pycuda==2026.1

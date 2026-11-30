@@ -51,7 +51,17 @@ extern "C" __global__ void <function_name>(
 3. **`LAPLACIANO`**: operador diferencial de segundo orden $\nabla^2 I$ para detectar bordes en todas las direcciones.
 4. **`UPS_IDENTITY`**: efecto institucional obligatorio de la Universidad Politécnica Salesiana. Hace un mapeo cromático duotono (Azul UPS `#002855` y Dorado UPS `#F2A900`), aplica una viñeta radial y superpone con mezcla alfa el sello o logo institucional (`assets/ups_logo.png`). Todo ocurre en la GPU; Pillow solo decodifica el logo una vez.
 5. **`EXTRA_1`**: operador no lineal que calcula la magnitud del gradiente de Sobel, $G = \sqrt{G_x^2 + G_y^2}$. No es una máscara lineal única, sino la combinación cuadrática de dos derivadas direccionales.
-6. **`EXTRA_2`**: relieve direccional (Emboss con offset de luminancia +128) combinado con una matriz tonal sepia en cada hilo.
+6. **`EXTRA_2`** (implementado): dos etapas fusionadas en un único kernel, sin buffer intermedio.
+   - **Etapa 1, convolución direccional** por canal:
+
+     $M = \begin{bmatrix}-1&-1&0\\-1&0&1\\0&1&1\end{bmatrix}$ (suma 0), con $E_c = \mathrm{clamp}(128 + \text{intensity}\cdot\sum M\cdot I_c,\ 0,\ 255)$.
+   - **Etapa 2, transformación de color** con la matriz sepia:
+
+     $R' = 0.393R + 0.769G + 0.189B$, $G' = 0.349R + 0.686G + 0.168B$, $B' = 0.272R + 0.534G + 0.131B$, con saturación a $[0, 255]$.
+   - **Bordes:** replicación (clamp-to-edge).
+   - **Tipos:** uint8, se acumula en float32 y se redondea (`__float2int_rn`).
+   - **Resultado conocido:** una imagen uniforme da $(173, 154, 120)$.
+   - **Validación:** contra una referencia NumPy en tamaños 1×1, 17×33, 64×50 y 300×257, con diferencia máxima ≤ 1 (redondeo float32). Ver `tests/test_gpu_kernels.py`.
 
 > Pendiente por kernel (cada responsable): coeficientes, tratamiento de bordes,
 > tipos numéricos/saturación y la prueba con entrada pequeña de resultado conocido.
