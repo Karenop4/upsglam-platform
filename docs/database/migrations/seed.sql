@@ -15,7 +15,7 @@ VALUES
     ('LAPLACIANO', 'Filtro Laplaciano (Bordes)', 'Detección omnidireccional de bordes de segundo orden en GPU.', 3, false, true),
     ('UPS_IDENTITY', 'Semitono UPS (Institucional)', 'Puntos de semitono Azul UPS sobre papel Dorado UPS (grilla a 45°) y logo UPS como marca de agua, todo en GPU.', 10, true, true),
     ('EXTRA_1', 'Filtro Sobel Gradiente 2D', 'Cálculo no lineal de magnitud de gradiente ortogonal (Gx, Gy) para contornos luminosos.', 3, true, true),
-    ('EXTRA_2', 'Pixel Art (Mosaico)', 'Mosaico de N bloques en el lado largo: promedio por celda con reducción en memoria compartida y paleta de 6 niveles por canal.', 32, false, true)
+    ('EXTRA_2', 'Pixel Art (Mosaico)', 'Mosaico de N bloques en el lado largo: promedio por celda con reducción en memoria compartida y paleta de 12 bits (16 niveles por canal).', 80, false, true)
 ON CONFLICT (code) DO UPDATE SET
     display_name = EXCLUDED.display_name,
     description = EXCLUDED.description,

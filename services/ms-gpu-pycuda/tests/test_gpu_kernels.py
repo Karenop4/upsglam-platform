@@ -36,7 +36,7 @@ INK = (0, 40, 85)
 
 
 def pixel_art_reference(img: np.ndarray, cells_long_side: int) -> np.ndarray:
-    """Misma fórmula entera que pixel_art_kernel.cu: round_half_up(5*media/255)*51."""
+    """Misma fórmula entera que pixel_art_kernel.cu: round_half_up(15*media/255)*17."""
     h, w, _ = img.shape
     cell = pixel_art_cell_size(cells_long_side, w, h)
     out = np.empty_like(img)
@@ -44,8 +44,8 @@ def pixel_art_reference(img: np.ndarray, cells_long_side: int) -> np.ndarray:
         for x0 in range(0, w, cell):
             block = img[y0:y0 + cell, x0:x0 + cell].reshape(-1, 3).astype(np.int64)
             n = block.shape[0]
-            level = (10 * block.sum(axis=0) + 255 * n) // (510 * n)
-            out[y0:y0 + cell, x0:x0 + cell] = (51 * level).astype(np.uint8)
+            level = (30 * block.sum(axis=0) + 255 * n) // (510 * n)
+            out[y0:y0 + cell, x0:x0 + cell] = (17 * level).astype(np.uint8)
     return out
 
 
@@ -73,13 +73,13 @@ class GpuKernelTest(unittest.TestCase):
     # ------------------------------------------------------------ EXTRA_2
     def test_pixel_art_known_result(self):
         out, _ = self.run_filter("EXTRA_2", np.full((40, 64, 3), 100, np.uint8))
-        self.assertTrue((out == 102).all())  # 5*100/255 = 1.96 -> nivel 2 -> 102
+        self.assertTrue((out == 102).all())  # 15*100/255 = 5.88 -> nivel 6 -> 102
 
     def test_pixel_art_matches_reference_exactly(self):
         rng = np.random.default_rng(42)
         # (alto, ancho), N: incluye celdas de 1 px, celdas > bloque (S > 16) y celdas de borde incompletas.
-        cases = (((1, 1, 3), 16), ((17, 33, 3), 16), ((64, 50, 3), 24), ((300, 257, 3), 32),
-                 ((720, 1280, 3), 16), ((1000, 333, 3), 128))
+        cases = (((1, 1, 3), 32), ((17, 33, 3), 48), ((64, 50, 3), 64), ((300, 257, 3), 80),
+                 ((720, 1280, 3), 32), ((1000, 333, 3), 160))
         for shape, n in cases:
             with self.subTest(shape=shape, n=n):
                 img = rng.integers(0, 256, shape, dtype=np.uint8)
@@ -93,7 +93,7 @@ class GpuKernelTest(unittest.TestCase):
         img = np.random.default_rng(3).integers(0, 256, (900, 1600, 3), dtype=np.uint8)
         out, m = self.run_filter("EXTRA_2", img, kernel_size=32)       # S = 50 px -> 32 x 18 celdas
         self.assertEqual(m.grid_dim, (32, 18, 1))
-        self.assertTrue(set(np.unique(out)).issubset({0, 51, 102, 153, 204, 255}))
+        self.assertTrue(set(np.unique(out)).issubset(set(range(0, 256, 17))))
         cell = out[50:100, 100:150].reshape(-1, 3)
         self.assertTrue((cell == cell[0]).all())
 
@@ -158,7 +158,7 @@ class GpuIsolationTest(unittest.IsolatedAsyncioTestCase):
             ))
             for outcome in outcomes:
                 result = codec.decode(store.get(outcome.request_id)[0]).pixels
-                np.testing.assert_array_equal(result, pixel_art_reference(jobs[outcome.request_id], 32))
+                np.testing.assert_array_equal(result, pixel_art_reference(jobs[outcome.request_id], 80))
         finally:
             usecase.shutdown()
 

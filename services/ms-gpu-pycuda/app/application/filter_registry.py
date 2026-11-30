@@ -199,14 +199,14 @@ FILTER_REGISTRY: Dict[str, FilterSpec] = {
             source_file="pixel_art_kernel.cu",
             function_name="pixel_art_filter_kernel",
             params=(
-                ParamSpec("kernelSize", "int", 32, 16, 128, (16, 24, 32, 48, 64, 96, 128),
+                ParamSpec("kernelSize", "int", 80, 32, 160, (32, 48, 64, 80, 96, 128, 160),
                           "Resolución del pixel art: número de bloques en el lado largo de la imagen."),
             ),
             kernel_args=(KernelArg("cells_long_side", "int32", lambda p: int(p["kernelSize"])),),
             # Un bloque CUDA (16x16 hilos) por celda de S x S, S = ceil(max(W,H)/N).
             grid_for=lambda p, w, h: _pixel_art_grid(int(p["kernelSize"]), w, h),
             owner="Andrés",
-            description="Promedio por celda (reducción en memoria compartida) + paleta de 6 niveles por canal.",
+            description="Promedio por celda (reducción en memoria compartida) + paleta de 12 bits (16 niveles por canal).",
         ),
     )
 }

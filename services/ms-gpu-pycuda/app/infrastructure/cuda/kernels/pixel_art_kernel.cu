@@ -3,7 +3,9 @@
  * Responsabilidad: Kernel CUDA propio para EXTRA_2 (pixel_art_filter_kernel):
  *   efecto Pixel Art / mosaico. Divide la imagen en N celdas cuadradas sobre su
  *   lado largo, calcula el color promedio de cada celda y lo cuantiza a una
- *   paleta de 6 niveles por canal (216 colores, la paleta "web-safe" clásica).
+ *   paleta de 16 niveles por canal (4096 colores, la "paleta de 12 bits" de las
+ *   computadoras retro tipo Amiga): conserva los tonos pero con el carácter
+ *   escalonado del pixel art.
  * Responsable: Andrés.
  * Contrato: firma fija definida en app/application/filter_registry.py
  *   (input, output, width, height, channels, <kernel_args>). Registro:
@@ -19,7 +21,7 @@
  *
  * Tamaño de celda relativo a la imagen (el aspecto es igual en cualquier
  * resolución):  S = ceil(max(W, H) / N),  N = kernelSize = cells_long_side.
- *   Ej.: foto 4000x3000 con N = 32 -> S = 125 px -> 32 x 24 celdas.
+ *   Ej.: foto 4000x3000 con N = 80 (por defecto) -> S = 50 px -> 80 x 60 celdas.
  *
  * Distribución del trabajo:
  *   - grid = (ceil(W/S), ceil(H/S), 1): exactamente un bloque por celda.
@@ -36,18 +38,18 @@
  *
  * Fórmulas (aritmética ENTERA, resultado exacto y determinista):
  *   sum_c = Σ I_c(p) sobre los n píxeles de la celda
- *   nivel_c = floor( (10*sum_c + 255*n) / (510*n) ) = round(5*media_c/255)
- *             (redondeo "half up"; nivel en 0..5)
- *   O_c = 51 * nivel_c            -> {0, 51, 102, 153, 204, 255}
+ *   nivel_c = floor( (30*sum_c + 255*n) / (510*n) ) = round(15*media_c/255)
+ *             (redondeo "half up"; nivel en 0..15)
+ *   O_c = 17 * nivel_c            -> {0, 17, 34, ..., 238, 255}
  *
  * Resultado esperado: todos los píxeles de una celda tienen el mismo color,
  *   que es la media de la celda redondeada al nivel de paleta más cercano.
- *   Ej.: celda uniforme (100,100,100) -> 5*100/255 = 1.96 -> nivel 2 -> 102.
+ *   Ej.: celda uniforme (100,100,100) -> 15*100/255 = 5.88 -> nivel 6 -> 102.
  * Rango numérico: sumas en long long (celda máx. 4096x4096 sin overflow).
  */
 
 #define PIXEL_ART_THREADS 256
-#define PIXEL_ART_LEVELS 6
+#define PIXEL_ART_LEVELS 16
 
 extern "C" __global__ void pixel_art_filter_kernel(
     const unsigned char* input,
@@ -104,8 +106,8 @@ extern "C" __global__ void pixel_art_filter_kernel(
     if (total == 0) {
         return;
     }
-    const int steps = PIXEL_ART_LEVELS - 1;            // 5
-    const int unit = 255 / steps;                       // 51
+    const int steps = PIXEL_ART_LEVELS - 1;            // 15
+    const int unit = 255 / steps;                       // 17
     const long long den = 2LL * 255 * total;
     const unsigned char qr = (unsigned char)(unit * ((2LL * steps * s_r[0] + 255 * total) / den));
     const unsigned char qg = (unsigned char)(unit * ((2LL * steps * s_g[0] + 255 * total) / den));
