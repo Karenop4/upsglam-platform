@@ -61,9 +61,11 @@ paths:
       description: >-
         Flujo: (1) validación barata en ms-processing (tamaño, magic bytes,
         filtro conocido) -> 400 sin `jobId`; (2) se crea processing_requests
-        (QUEUED) y se sube la original a Storage `{userId}/originals/{jobId}.{ext}`;
+        (QUEUED) y se sube la original al bucket PRIVADO `upsglam-originals`
+        como `{userId}/{jobId}.{ext}`;
         (3) PROCESSING + llamada a /internal/gpu/process con `X-Request-Id = jobId`;
-        (4) se descarga el resultado, se sube a `{userId}/processed/{jobId}.png`,
+        (4) se descarga el resultado, se sube al bucket público `upsglam-images`
+        como `{userId}/processed/{jobId}.png`,
         se persisten gpu_metrics y el estado COMPLETED. Cualquier fallo desde (2)
         deja el job en FAILED (con `jobId` en la respuesta) y nunca inventa
         métricas. La respuesta 200 significa procesamiento COMPLETO (no solo
@@ -435,7 +437,11 @@ paths:
         - name: X-Request-Id
           in: header
           required: true
-          description: UUID del processing_request creado por ms-processing (aparece en todos los logs GPU).
+          description: >-
+            UUID del processing_request creado por ms-processing (aparece en
+            todos los logs GPU). Se valida estrictamente como UUID (400 si no lo
+            es) porque es la clave de TempResultStore; nunca se usa como ruta
+            de archivo sin validar.
           schema:
             type: string
             format: uuid
@@ -758,10 +764,18 @@ components:
         originalImageUrl:
           type: string
           format: uri
+          description: >-
+            URL FIRMADA (bucket privado upsglam-originals), generada en cada
+            respuesta y válida durante SIGNED_URL_TTL_SECONDS. No persistir en
+            el cliente; volver a pedir el job/historial para renovarla.
+        originalUrlExpiresAt:
+          type: string
+          format: date-time
         processedImageUrl:
           type: string
           format: uri
           nullable: true
+          description: URL pública (bucket upsglam-images); se usa como imagen del post.
         errorCode:
           allOf:
             - $ref: '#/components/schemas/ProcessingErrorCode'

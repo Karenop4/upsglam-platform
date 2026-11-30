@@ -15,7 +15,7 @@ from app.application.filter_registry import (
     resolve_parameters,
 )
 from app.domain.entities import FilterParameters
-from app.domain.exceptions import InvalidImageFormatError
+from app.domain.exceptions import InvalidParametersError, UnknownFilterError
 
 KERNELS_DIR = Path(__file__).resolve().parents[1] / "app" / "infrastructure" / "cuda" / "kernels"
 FIXED_PREFIX = ["const unsigned char*", "unsigned char*", "int", "int", "int"]
@@ -56,18 +56,27 @@ class FilterRegistryTest(unittest.TestCase):
         self.assertEqual(build_kernel_args(spec, resolved), (("float32", 2.5),))
 
     def test_rejects_unknown_filter(self):
-        with self.assertRaises(InvalidImageFormatError):
-            resolve_parameters(FilterParameters("BLUR_MAGICO"))
+        for code in ("BLUR_MAGICO", "", None, "media", "X\nFAKE LOG LINE" * 50):
+            with self.subTest(code=code), self.assertRaises(UnknownFilterError) as ctx:
+                resolve_parameters(FilterParameters(code))
+            self.assertLess(len(str(ctx.exception)), 200)
+            self.assertNotIn("\n", str(ctx.exception))
 
     def test_rejects_unsupported_parameter(self):
-        with self.assertRaises(InvalidImageFormatError):
+        with self.assertRaises(InvalidParametersError):
             resolve_parameters(FilterParameters("LAPLACIANO", intensity=1.0))
 
     def test_rejects_out_of_range_and_even_sizes(self):
         for bad in (FilterParameters("MEDIA", kernel_size=4),
                     FilterParameters("MEDIA", kernel_size=99),
+                    FilterParameters("MEDIA", kernel_size=5.5),
+                    FilterParameters("MEDIA", kernel_size=float("inf")),
+                    FilterParameters("MEDIA", kernel_size=True),
+                    FilterParameters("MEDIA", kernel_size="5"),
+                    FilterParameters("NITIDEZ", intensity=float("nan")),
+                    FilterParameters("NITIDEZ", intensity=float("-inf")),
                     FilterParameters("UPS_IDENTITY", intensity=1.5)):
-            with self.subTest(params=bad), self.assertRaises(InvalidImageFormatError):
+            with self.subTest(params=bad), self.assertRaises(InvalidParametersError):
                 resolve_parameters(bad)
 
     def test_catalog_is_serializable(self):

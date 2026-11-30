@@ -32,12 +32,13 @@ CONTRATO DE FIRMA FIJA (todos los kernels deben cumplirlo)
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Callable, Dict, Mapping, Optional, Tuple, Union
 
 from app.domain.entities import FilterParameters
-from app.domain.exceptions import InvalidImageFormatError
+from app.domain.exceptions import InvalidParametersError, UnknownFilterError
 
 Number = Union[int, float]
 
@@ -182,13 +183,40 @@ FILTER_REGISTRY: Dict[str, FilterSpec] = {
 }
 
 
+def _safe_echo(value: object, limit: int = 32) -> str:
+    """Representación acotada y sin saltos de línea de un valor del cliente
+    (evita inyección en logs y respuestas gigantes)."""
+    text = repr(value)
+    return text if len(text) <= limit else text[:limit] + "…"
+
+
 def get_filter_spec(code: str) -> FilterSpec:
-    spec = FILTER_REGISTRY.get(code)
+    spec = FILTER_REGISTRY.get(code) if isinstance(code, str) else None
     if spec is None:
-        raise InvalidImageFormatError(
-            f"Filtro desconocido: {code}. Permitidos: {', '.join(sorted(FILTER_REGISTRY))}."
+        raise UnknownFilterError(
+            f"Filtro desconocido: {_safe_echo(code)}. Permitidos: {', '.join(sorted(FILTER_REGISTRY))}."
         )
     return spec
+
+
+def _coerce_number(spec: FilterSpec, p: ParamSpec, value: object) -> Number:
+    # bool es subclase de int en Python: se rechaza explícitamente.
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise InvalidParametersError(f"'{p.name}' debe ser numérico.")
+    if not math.isfinite(value):
+        raise InvalidParametersError(f"'{p.name}' debe ser un número finito.")
+    if p.type == "int" and float(value) != int(value):
+        raise InvalidParametersError(f"'{p.name}' debe ser entero.")
+    if not (p.minimum <= value <= p.maximum):
+        raise InvalidParametersError(
+            f"'{p.name}'={_safe_echo(value)} fuera de rango [{p.minimum}, {p.maximum}] para {spec.code}."
+        )
+    if p.allowed_values is not None and value not in p.allowed_values:
+        raise InvalidParametersError(
+            f"'{p.name}'={_safe_echo(value)} no permitido para {spec.code}. "
+            f"Valores: {list(p.allowed_values)}."
+        )
+    return int(value) if p.type == "int" else float(value)
 
 
 def resolve_parameters(params: FilterParameters) -> Tuple[FilterSpec, Dict[str, Number]]:
@@ -209,18 +237,8 @@ def resolve_parameters(params: FilterParameters) -> Tuple[FilterSpec, Dict[str, 
             continue
         p = spec.param_index.get(name)
         if p is None:
-            raise InvalidImageFormatError(f"El filtro {spec.code} no admite el parámetro '{name}'.")
-        if p.type == "int" and (isinstance(value, bool) or float(value) != int(value)):
-            raise InvalidImageFormatError(f"'{name}' debe ser entero.")
-        if not (p.minimum <= value <= p.maximum):
-            raise InvalidImageFormatError(
-                f"'{name}'={value} fuera de rango [{p.minimum}, {p.maximum}] para {spec.code}."
-            )
-        if p.allowed_values is not None and value not in p.allowed_values:
-            raise InvalidImageFormatError(
-                f"'{name}'={value} no permitido para {spec.code}. Valores: {list(p.allowed_values)}."
-            )
-        resolved[name] = int(value) if p.type == "int" else float(value)
+            raise InvalidParametersError(f"El filtro {spec.code} no admite el parámetro '{name}'.")
+        resolved[name] = _coerce_number(spec, p, value)
 
     for p in spec.params:
         resolved.setdefault(p.name, p.default)
