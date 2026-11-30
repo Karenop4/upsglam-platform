@@ -16,7 +16,7 @@ Regla de Dependencia: Referencia técnica para los archivos .cu en
 | `LAPLACIANO` | `laplacian_kernel.cu` | `laplacian_filter_kernel` | Convolución | — | Karen |
 | `EXTRA_1` | `sobel_kernel.cu` | `sobel_gradient_filter_kernel` | Convolución no lineal | `intensity` 1.0 · [0.1, 5.0] | Karen |
 | `UPS_IDENTITY` | `ups_identity_kernel.cu` | `ups_identity_filter_kernel` | Semitono (geométrica + color) + composición | `kernelSize` 10 · [6, 24] (celda) · `intensity` 0.85 · [0, 1] (opacidad de la placa con el logo) + asset `ups_logo` | Andrés |
-| `EXTRA_2` | `pixel_art_kernel.cu` | `pixel_art_filter_kernel` | Reducción + cuantización de color | `kernelSize` 32 · {16, 24, 32, 48, 64, 96, 128} (bloques en el lado largo) → `int cells_long_side` | Andrés |
+| `EXTRA_2` | `pixel_art_kernel.cu` | `pixel_art_filter_kernel` | Reducción + cuantización de color | `kernelSize` 80 · {32, 48, 64, 80, 96, 128, 160} (bloques en el lado largo) → `int cells_long_side` | Andrés |
 
 ## Contrato de firma fija
 
@@ -68,7 +68,7 @@ extern "C" __global__ void <function_name>(
      - Con un logo rojo opaco y opacidad 0.5: solo cambia la placa calculada, y lo hace según la regla de mezcla (±1).
 5. **`EXTRA_1`**: operador no lineal que calcula la magnitud del gradiente de Sobel, $G = \sqrt{G_x^2 + G_y^2}$. No es una máscara lineal única, sino la combinación cuadrática de dos derivadas direccionales.
 6. **`EXTRA_2`**, Pixel Art / mosaico (implementado). Reducción por bloque más cuantización de color. **No es una convolución.**
-   - **Tamaño de celda relativo a la imagen:** $S = \lceil \max(W,H) / N ceil$, con $N$ = `kernelSize` = número de bloques en el lado largo. Por ejemplo, una foto de 4000×3000 con $N = 32$ da celdas de 125 px y 32×24 bloques. Así el efecto se ve igual en cualquier resolución.
+   - **Tamaño de celda relativo a la imagen:** $S = \lceil \max(W,H) / N ceil$, con $N$ = `kernelSize` = número de bloques en el lado largo. Por ejemplo, una foto de 4000×3000 con $N = 80$ (el valor por defecto) da celdas de 50 px y 80×60 bloques. Así el efecto se ve igual en cualquier resolución.
    - **Distribución del trabajo:**
      - Un bloque CUDA de 16×16 = 256 hilos por celda, con grid = (⌈W/S⌉, ⌈H/S⌉, 1).
      - Como $S$ puede superar 16, cada hilo recorre la celda con paso 16 en x e y. Los hilos de un warp leen píxeles consecutivos, así que el acceso es coalescido. Cada hilo acumula una suma parcial en registros.
@@ -76,12 +76,12 @@ extern "C" __global__ void <function_name>(
      - Las 256 sumas parciales van a `__shared__`.
      - Una reducción en árbol de 8 pasos con `__syncthreads()` obtiene la suma de la celda.
      - Cada píxel se lee y se escribe una sola vez.
-   - **Cuantización a 6 niveles por canal** (216 colores, la paleta web-safe), en aritmética entera exacta:
+   - **Cuantización a 16 niveles por canal** (4096 colores, la "paleta de 12 bits" de las computadoras retro). Conserva los tonos con el escalonado del pixel art. En aritmética entera exacta:
 
-     $	ext{nivel} = \lfloor(10\,\Sigma + 255\,n)/(510\,n)floor$ y salida $= 51\cdot	ext{nivel} \in \{0, 51, …, 255\}$. Las sumas son `long long`.
+     $	ext{nivel} = \lfloor(30\,\Sigma + 255\,n)/(510\,n)floor$ y salida $= 17\cdot	ext{nivel} \in \{0, 17, …, 255\}$. Las sumas son `long long`.
    - **Bordes:** las celdas incompletas del borde promedian solo sus $n$ píxeles reales.
    - **Resultado conocido:** una imagen uniforme de valor 100 da 102.
-   - **Validación:** igualdad **exacta** con una referencia NumPy en 6 casos: 1×1, 17×33, 64×50, 300×257, 1280×720 (celdas de 80 px, mayores que el bloque) y 333×1000. Ver `tests/test_gpu_kernels.py`.
+   - **Validación:** igualdad **exacta** con una referencia NumPy en 6 casos: 1×1, 17×33, 64×50, 300×257, 1280×720 (celdas de 40 px, mayores que el bloque) y 333×1000. Ver `tests/test_gpu_kernels.py`.
 
 > Pendiente por kernel (cada responsable): coeficientes, tratamiento de bordes,
 > tipos numéricos/saturación y la prueba con entrada pequeña de resultado conocido.
