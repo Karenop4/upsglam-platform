@@ -99,9 +99,12 @@ services:
       - SUPABASE_REST_URL=${SUPABASE_REST_URL:?SUPABASE_REST_URL es obligatorio}
       - SUPABASE_STORAGE_URL=${SUPABASE_STORAGE_URL:-${SUPABASE_URL}/storage/v1}
       - SUPABASE_STORAGE_BUCKET=${SUPABASE_STORAGE_BUCKET:-upsglam-images}
+      - SUPABASE_PRIVATE_BUCKET=${SUPABASE_PRIVATE_BUCKET:-upsglam-originals}
+      - SIGNED_URL_TTL_SECONDS=${SIGNED_URL_TTL_SECONDS:-3600}
       - SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY:?SUPABASE_ANON_KEY es obligatorio}
-      # Bypassea RLS: usar solo para recuperación de huérfanos y escritura de
-      # gpu_metrics; el resto de operaciones debe usar el JWT del usuario.
+      # Bypassea RLS: usar solo para escribir processing_requests/gpu_metrics,
+      # subir al bucket privado, firmar URLs y recuperar huérfanos. Las lecturas
+      # del historial usan el JWT del usuario (RLS por dueño).
       - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY:?SUPABASE_SERVICE_ROLE_KEY es obligatorio}
       - MS_GPU_URL=http://ms-gpu-pycuda:8000
     healthcheck:
