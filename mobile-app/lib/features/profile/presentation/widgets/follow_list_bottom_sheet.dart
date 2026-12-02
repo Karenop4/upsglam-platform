@@ -130,8 +130,10 @@ class _FollowListBottomSheetState extends State<FollowListBottomSheet> {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final title = widget.isFollowers ? 'Seguidores' : 'Siguiendo';
+    final navBarBottom = MediaQuery.of(context).viewPadding.bottom;
 
-    return SafeArea(
+    return Padding(
+      padding: EdgeInsets.only(bottom: navBarBottom),
       child: Column(
         children: [
           const SizedBox(height: 10),

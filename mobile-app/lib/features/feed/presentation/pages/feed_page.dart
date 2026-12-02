@@ -51,6 +51,7 @@ class _FeedPageState extends State<FeedPage> {
   static const _pageSize = 20;
 
   final _scrollController = ScrollController();
+  final _likingPostIds = <String>{};
   StreamSubscription<FeedRealtimeEvent>? _realtimeSub;
 
   List<PostEntity> _posts = const [];
@@ -277,6 +278,9 @@ class _FeedPageState extends State<FeedPage> {
   }
 
   Future<void> _toggleLike(PostEntity post) async {
+    if (_likingPostIds.contains(post.id)) return;
+    _likingPostIds.add(post.id);
+
     final currentlyLiked = post.likedByMe;
     final optimisticCount =
         (post.likesCount + (currentlyLiked ? -1 : 1)).clamp(0, 1 << 30);
@@ -311,37 +315,16 @@ class _FeedPageState extends State<FeedPage> {
         ),
       );
       _showSnackBar('No se pudo actualizar tu me gusta.', isError: true);
+    } finally {
+      _likingPostIds.remove(post.id);
     }
   }
 
   Future<void> _editCaption(PostEntity post) async {
-    final controller = TextEditingController(text: post.caption ?? '');
     final newCaption = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppColors.midnightSurface,
-        title: const Text('Editar descripción'),
-        content: TextField(
-          controller: controller,
-          maxLines: 3,
-          maxLength: 1000,
-          decoration: const InputDecoration(
-            hintText: 'Escribe una descripción...',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancelar'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(controller.text.trim()),
-            child: const Text('Guardar'),
-          ),
-        ],
-      ),
+      builder: (_) => _EditCaptionDialog(initialCaption: post.caption ?? ''),
     );
-    controller.dispose();
 
     if (newCaption == null || !mounted) return;
 
@@ -677,6 +660,57 @@ class _FeedPageState extends State<FeedPage> {
           );
         },
       ),
+    );
+  }
+}
+
+class _EditCaptionDialog extends StatefulWidget {
+  final String initialCaption;
+
+  const _EditCaptionDialog({required this.initialCaption});
+
+  @override
+  State<_EditCaptionDialog> createState() => _EditCaptionDialogState();
+}
+
+class _EditCaptionDialogState extends State<_EditCaptionDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialCaption);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppColors.midnightSurface,
+      title: const Text('Editar descripción'),
+      content: TextField(
+        controller: _controller,
+        maxLines: 3,
+        maxLength: 1000,
+        decoration: const InputDecoration(
+          hintText: 'Escribe una descripción...',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancelar'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
+          child: const Text('Guardar'),
+        ),
+      ],
     );
   }
 }

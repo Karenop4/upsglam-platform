@@ -239,140 +239,16 @@ class _ProfilePageState extends State<ProfilePage> {
     final profile = _profile;
     if (profile == null) return;
 
-    final usernameCtrl = TextEditingController(text: profile.username);
-    final bioCtrl = TextEditingController(text: profile.bio ?? '');
-
     final result = await showDialog<({String username, String bio})>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) {
-          final current = _profile ?? profile;
-          final hasAvatar = current.avatarUrl != null &&
-              current.avatarUrl!.trim().isNotEmpty;
-          final initial = current.username.isNotEmpty
-              ? current.username[0].toUpperCase()
-              : 'U';
-
-          return AlertDialog(
-            backgroundColor: AppColors.midnightSurface,
-            title: const Text('Editar perfil'),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  GestureDetector(
-                    onTap: _isUploadingAvatar
-                        ? null
-                        : () async {
-                            await _changeAvatar();
-                            if (context.mounted) {
-                              setDialogState(() {});
-                            }
-                          },
-                    child: Column(
-                      children: [
-                        Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            CircleAvatar(
-                              radius: 36,
-                              backgroundColor: AppColors.midnightElevated,
-                              backgroundImage: hasAvatar
-                                  ? NetworkImage(current.avatarUrl!)
-                                  : null,
-                              child: _isUploadingAvatar
-                                  ? const CircularProgressIndicator(
-                                      strokeWidth: 2.2,
-                                      color: AppColors.gold,
-                                    )
-                                  : (hasAvatar
-                                      ? null
-                                      : Text(
-                                          initial,
-                                          style: const TextStyle(
-                                            color: AppColors.champagneLight,
-                                            fontSize: 22,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        )),
-                            ),
-                            Positioned(
-                              right: -2,
-                              bottom: -2,
-                              child: Container(
-                                padding: const EdgeInsets.all(5),
-                                decoration: BoxDecoration(
-                                  gradient: AppGradients.goldButton,
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: AppColors.midnightSurface,
-                                    width: 2,
-                                  ),
-                                ),
-                                child: const Icon(
-                                  Icons.camera_alt_rounded,
-                                  size: 13,
-                                  color: AppColors.midnightDeep,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          _isUploadingAvatar
-                              ? 'Subiendo foto...'
-                              : 'Cambiar foto de perfil',
-                          style: const TextStyle(
-                            color: AppColors.champagneLight,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: usernameCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Username',
-                      prefixIcon: Icon(Icons.alternate_email_rounded),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: bioCtrl,
-                    maxLines: 3,
-                    maxLength: 300,
-                    decoration: const InputDecoration(
-                      labelText: 'Biografía',
-                      hintText: 'Cuéntales algo sobre ti...',
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('Cancelar'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop((
-                  username: usernameCtrl.text.trim(),
-                  bio: bioCtrl.text.trim(),
-                )),
-                child: const Text('Guardar'),
-              ),
-            ],
-          );
+      builder: (_) => _EditProfileDialog(
+        initialProfile: profile,
+        onChangeAvatar: () async {
+          await _changeAvatar();
+          return _profile;
         },
       ),
     );
-
-    usernameCtrl.dispose();
-    bioCtrl.dispose();
 
     if (result == null || !mounted) return;
 
@@ -404,53 +280,121 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
-  void _openPostDetail(PostEntity post) {
+  void _openPostDetail(PostEntity initialPost) {
+    var currentPost = initialPost;
+    var isTogglingLike = false;
+
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: AppColors.midnightDeep,
-      builder: (_) => SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: PostCard(
-          post: post,
-          isOwner: post.userId == widget.currentUserId,
-          onToggleLike: () async {
-            try {
-              await widget.feedRepository.toggleLike(
-                post.id,
-                currentlyLiked: post.likedByMe,
-              );
-              await _loadData();
-            } on Failure catch (failure) {
-              if (!mounted) return;
-              _showSnackBar(failure.message, isError: true);
-            }
-          },
-          onOpenComments: () {
-            CommentsBottomSheet.show(
-              context,
-              postId: post.id,
-              currentUserId: widget.currentUserId,
-              feedRepository: widget.feedRepository,
-              onCommentCountDelta: (_) => _loadData(),
-            );
-          },
-          onDeletePost: () async {
-            Navigator.of(context).pop();
-            try {
-              await widget.feedRepository.deletePost(post.id);
-              if (!mounted) return;
-              setState(
-                () => _posts = _posts.where((p) => p.id != post.id).toList(),
-              );
-              _showSnackBar('Publicación eliminada', isError: false);
-            } on Failure catch (failure) {
-              if (!mounted) return;
-              _showSnackBar(failure.message, isError: true);
-            }
-          },
-        ),
+      builder: (_) => StatefulBuilder(
+        builder: (modalContext, setModalState) {
+          final navBarBottom = MediaQuery.of(modalContext).viewPadding.bottom;
+          return SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(0, 12, 0, 20 + navBarBottom),
+            child: PostCard(
+              post: currentPost,
+              isOwner: currentPost.userId == widget.currentUserId,
+              onToggleLike: () async {
+                if (isTogglingLike) return;
+                final previous = currentPost;
+                final wasLiked = previous.likedByMe;
+                final optimistic = previous.copyWith(
+                  likedByMe: !wasLiked,
+                  likesCount:
+                      (previous.likesCount + (wasLiked ? -1 : 1)).clamp(0, 1 << 30),
+                );
+
+                isTogglingLike = true;
+                setModalState(() => currentPost = optimistic);
+                if (mounted) {
+                  setState(() {
+                    _posts = _posts
+                        .map((p) => p.id == optimistic.id ? optimistic : p)
+                        .toList();
+                  });
+                }
+
+                try {
+                  await widget.feedRepository.toggleLike(
+                    previous.id,
+                    currentlyLiked: wasLiked,
+                  );
+                } on Failure catch (failure) {
+                  if (modalContext.mounted) {
+                    setModalState(() => currentPost = previous);
+                  }
+                  if (mounted) {
+                    setState(() {
+                      _posts = _posts
+                          .map((p) => p.id == previous.id ? previous : p)
+                          .toList();
+                    });
+                    _showSnackBar(failure.message, isError: true);
+                  }
+                } catch (_) {
+                  if (modalContext.mounted) {
+                    setModalState(() => currentPost = previous);
+                  }
+                  if (mounted) {
+                    setState(() {
+                      _posts = _posts
+                          .map((p) => p.id == previous.id ? previous : p)
+                          .toList();
+                    });
+                    _showSnackBar(
+                      'No se pudo actualizar tu me gusta.',
+                      isError: true,
+                    );
+                  }
+                } finally {
+                  isTogglingLike = false;
+                }
+              },
+              onOpenComments: () {
+                CommentsBottomSheet.show(
+                  context,
+                  postId: currentPost.id,
+                  currentUserId: widget.currentUserId,
+                  feedRepository: widget.feedRepository,
+                  onCommentCountDelta: (delta) {
+                    final updated = currentPost.copyWith(
+                      commentsCount:
+                          (currentPost.commentsCount + delta).clamp(0, 1 << 30),
+                    );
+                    if (modalContext.mounted) {
+                      setModalState(() => currentPost = updated);
+                    }
+                    if (mounted) {
+                      setState(() {
+                        _posts = _posts
+                            .map((p) => p.id == updated.id ? updated : p)
+                            .toList();
+                      });
+                    }
+                  },
+                );
+              },
+              onDeletePost: () async {
+                Navigator.of(modalContext).pop();
+                try {
+                  await widget.feedRepository.deletePost(currentPost.id);
+                  if (!mounted) return;
+                  setState(
+                    () => _posts =
+                        _posts.where((p) => p.id != currentPost.id).toList(),
+                  );
+                  _showSnackBar('Publicación eliminada', isError: false);
+                } on Failure catch (failure) {
+                  if (!mounted) return;
+                  _showSnackBar(failure.message, isError: true);
+                }
+              },
+            ),
+          );
+        },
       ),
     );
   }
@@ -838,6 +782,173 @@ class _StatCounter extends StatelessWidget {
       borderRadius: BorderRadius.circular(12),
       onTap: onTap,
       child: content,
+    );
+  }
+}
+
+class _EditProfileDialog extends StatefulWidget {
+  final UserProfileEntity initialProfile;
+  final Future<UserProfileEntity?> Function() onChangeAvatar;
+
+  const _EditProfileDialog({
+    required this.initialProfile,
+    required this.onChangeAvatar,
+  });
+
+  @override
+  State<_EditProfileDialog> createState() => _EditProfileDialogState();
+}
+
+class _EditProfileDialogState extends State<_EditProfileDialog> {
+  late final TextEditingController _usernameCtrl;
+  late final TextEditingController _bioCtrl;
+  late UserProfileEntity _current;
+  bool _isUploading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _current = widget.initialProfile;
+    _usernameCtrl = TextEditingController(text: _current.username);
+    _bioCtrl = TextEditingController(text: _current.bio ?? '');
+  }
+
+  @override
+  void dispose() {
+    _usernameCtrl.dispose();
+    _bioCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _handleChangeAvatar() async {
+    if (_isUploading) return;
+    setState(() => _isUploading = true);
+    try {
+      final updated = await widget.onChangeAvatar();
+      if (mounted && updated != null) {
+        setState(() => _current = updated);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isUploading = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasAvatar =
+        _current.avatarUrl != null && _current.avatarUrl!.trim().isNotEmpty;
+    final initial = _current.username.isNotEmpty
+        ? _current.username[0].toUpperCase()
+        : 'U';
+
+    return AlertDialog(
+      backgroundColor: AppColors.midnightSurface,
+      title: const Text('Editar perfil'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            GestureDetector(
+              onTap: _isUploading ? null : _handleChangeAvatar,
+              child: Column(
+                children: [
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      CircleAvatar(
+                        radius: 36,
+                        backgroundColor: AppColors.midnightElevated,
+                        backgroundImage: hasAvatar
+                            ? NetworkImage(_current.avatarUrl!)
+                            : null,
+                        child: _isUploading
+                            ? const CircularProgressIndicator(
+                                strokeWidth: 2.2,
+                                color: AppColors.gold,
+                              )
+                            : (hasAvatar
+                                ? null
+                                : Text(
+                                    initial,
+                                    style: const TextStyle(
+                                      color: AppColors.champagneLight,
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  )),
+                      ),
+                      Positioned(
+                        right: -2,
+                        bottom: -2,
+                        child: Container(
+                          padding: const EdgeInsets.all(5),
+                          decoration: BoxDecoration(
+                            gradient: AppGradients.goldButton,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: AppColors.midnightSurface,
+                              width: 2,
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.camera_alt_rounded,
+                            size: 13,
+                            color: AppColors.midnightDeep,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    _isUploading
+                        ? 'Subiendo foto...'
+                        : 'Cambiar foto de perfil',
+                    style: const TextStyle(
+                      color: AppColors.champagneLight,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _usernameCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Username',
+                prefixIcon: Icon(Icons.alternate_email_rounded),
+              ),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _bioCtrl,
+              maxLines: 3,
+              maxLength: 300,
+              decoration: const InputDecoration(
+                labelText: 'Biografía',
+                hintText: 'Cuéntales algo sobre ti...',
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancelar'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop((
+            username: _usernameCtrl.text.trim(),
+            bio: _bioCtrl.text.trim(),
+          )),
+          child: const Text('Guardar'),
+        ),
+      ],
     );
   }
 }
