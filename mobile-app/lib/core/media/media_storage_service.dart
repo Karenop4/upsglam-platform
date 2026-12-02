@@ -32,7 +32,8 @@ class SupabaseMediaStorageService implements MediaStorageService {
     final ext = _sanitizeExtension(fileExtension);
     final timestamp = DateTime.now().millisecondsSinceEpoch;
     // La política RLS storage_authenticated_upload exige iniciar con `{auth.uid()}/`
-    final objectPath = '$userId/$folder/$timestamp.$ext';
+    final ownerId = _client.auth.currentUser?.id ?? userId;
+    final objectPath = '$ownerId/$folder/$timestamp.$ext';
     final contentType = ext == 'png'
         ? 'image/png'
         : ext == 'webp'
@@ -45,7 +46,7 @@ class SupabaseMediaStorageService implements MediaStorageService {
             bytes,
             fileOptions: FileOptions(
               contentType: contentType,
-              upsert: true,
+              upsert: false,
             ),
           );
       return _client.storage.from(bucketName).getPublicUrl(objectPath);

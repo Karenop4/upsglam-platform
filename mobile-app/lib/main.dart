@@ -16,6 +16,9 @@ import 'features/feed/data/repositories/feed_repository_impl.dart';
 import 'features/feed/domain/repositories/feed_repository.dart';
 import 'features/profile/data/repositories/profile_repository_impl.dart';
 import 'features/profile/domain/repositories/profile_repository.dart';
+import 'features/studio/data/datasources/processing_remote_datasource.dart';
+import 'features/studio/data/repositories/processing_repository_impl.dart';
+import 'features/studio/domain/repositories/processing_repository.dart';
 
 const _supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const _supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
@@ -47,6 +50,9 @@ Future<void> main() async {
     dioClient: dioClient,
     mediaStorageService: mediaStorageService,
   );
+  final processingRepository = ProcessingRepositoryImpl(
+    remoteDatasource: ProcessingRemoteDatasource(dioClient: dioClient),
+  );
   final feedRepository = FeedRepositoryImpl(
     remoteDatasource: SocialRemoteDatasource(dioClient: dioClient),
     realtimeDatasource: SocialRealtimeDatasource(supabaseClient),
@@ -59,6 +65,7 @@ Future<void> main() async {
       dioClient: dioClient,
       authRepository: authRepository,
       profileRepository: profileRepository,
+      processingRepository: processingRepository,
       feedRepository: feedRepository,
     ),
   );
@@ -69,6 +76,7 @@ class UpsGlamApp extends StatelessWidget {
   final DioClient dioClient;
   final AuthRepository authRepository;
   final ProfileRepository profileRepository;
+  final ProcessingRepository processingRepository;
   final FeedRepository feedRepository;
 
   const UpsGlamApp({
@@ -77,6 +85,7 @@ class UpsGlamApp extends StatelessWidget {
     required this.dioClient,
     required this.authRepository,
     required this.profileRepository,
+    required this.processingRepository,
     required this.feedRepository,
   });
 
@@ -97,6 +106,7 @@ class UpsGlamApp extends StatelessWidget {
               currentUserId: userId,
               feedRepository: feedRepository,
               profileRepository: profileRepository,
+              processingRepository: processingRepository,
               authRepository: authRepository,
               apiConfig: apiConfig,
             );

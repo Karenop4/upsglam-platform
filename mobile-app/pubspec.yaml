@@ -38,6 +38,8 @@ dependencies:
   dio: ^5.7.0
   shared_preferences: ^2.3.3
   image_picker: ^1.1.2
+  camera: ^0.12.2
+  permission_handler: ^11.3.1
 
 dev_dependencies:
   flutter_test:
@@ -63,6 +65,9 @@ flutter:
 
   assets:
     - assets/images/upsglam_logo.jpg
+
+  shaders:
+    - shaders/live_filters.frag
 
   # To add assets to your application, add an assets section, like this:
   # assets:
