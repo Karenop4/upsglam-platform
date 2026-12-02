@@ -32,7 +32,8 @@ extern "C" __global__ void laplacian_filter_kernel(
     unsigned char* output,
     int width,
     int height,
-    int channels
+    int channels,
+    float intensity
 ) {
     const int x = blockIdx.x * blockDim.x + threadIdx.x;
     const int y = blockIdx.y * blockDim.y + threadIdx.y;
@@ -57,7 +58,7 @@ extern "C" __global__ void laplacian_filter_kernel(
             }
         }
         const float center = (float)input[out_base + (size_t)c];
-        const float response = fabsf(8.0f * center - neighbor_sum);
+        const float response = intensity * fabsf(8.0f * center - neighbor_sum);
         output[out_base + (size_t)c] = lap_to_u8(response);
     }
 }

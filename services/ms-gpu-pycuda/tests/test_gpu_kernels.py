@@ -69,7 +69,7 @@ def sharpen_reference(img: np.ndarray, intensity: float) -> np.ndarray:
     return np.rint(np.clip(res, 0.0, 255.0)).astype(np.uint8)
 
 
-def laplacian_reference(img: np.ndarray) -> np.ndarray:
+def laplacian_reference(img: np.ndarray, intensity: float = 1.0) -> np.ndarray:
     p = np.pad(img.astype(np.float32), ((1, 1), (1, 1), (0, 0)), mode="edge")
     h, w, _ = img.shape
     center = p[1:1 + h, 1:1 + w]
@@ -79,20 +79,45 @@ def laplacian_reference(img: np.ndarray) -> np.ndarray:
             if dy == 1 and dx == 1:
                 continue
             total += p[dy:dy + h, dx:dx + w]
-    res = np.abs(8.0 * center - total)
+    res = intensity * np.abs(8.0 * center - total)
     return np.rint(np.clip(res, 0.0, 255.0)).astype(np.uint8)
 
 
-def sobel_reference(img: np.ndarray, intensity: float) -> np.ndarray:
-    p = np.pad(img.astype(np.float32), ((1, 1), (1, 1), (0, 0)), mode="edge")
+def cyber_neon_reference(img: np.ndarray, shift_px: int, intensity: float) -> np.ndarray:
     h, w, _ = img.shape
+    xs = np.arange(w)
+    xr = np.clip(xs + shift_px, 0, w - 1)
+    xb = np.clip(xs - shift_px, 0, w - 1)
+    scan = np.where((np.arange(h) & 3) == 0, 0.88, 1.0).astype(np.float32)[:, None]
+
+    base_r = img[:, xr, 0].astype(np.float32) * 0.72 * scan
+    base_g = img[:, :, 1].astype(np.float32) * 0.56 * scan
+    base_b = img[:, xb, 2].astype(np.float32) * 0.88 * scan
+
+    luma = (
+        0.299 * img[:, :, 0].astype(np.float32)
+        + 0.587 * img[:, :, 1].astype(np.float32)
+        + 0.114 * img[:, :, 2].astype(np.float32)
+    )
+    p = np.pad(luma, ((1, 1), (1, 1)), mode="edge")
     tl, tc, tr = p[0:h, 0:w], p[0:h, 1:1 + w], p[0:h, 2:2 + w]
     ml, mr = p[1:1 + h, 0:w], p[1:1 + h, 2:2 + w]
     bl, bc, br = p[2:2 + h, 0:w], p[2:2 + h, 1:1 + w], p[2:2 + h, 2:2 + w]
     gx = (-tl + tr) + (-2.0 * ml + 2.0 * mr) + (-bl + br)
     gy = (-tl - 2.0 * tc - tr) + (bl + 2.0 * bc + br)
-    mag = intensity * np.sqrt(gx * gx + gy * gy)
-    return np.rint(np.clip(mag, 0.0, 255.0)).astype(np.uint8)
+    edge = np.minimum(np.sqrt(gx * gx + gy * gy) / 255.0, 1.5) * intensity
+
+    t = 0.5 + 0.5 * np.sin(np.arctan2(gy, gx) + xs.astype(np.float32)[None, :] * 0.01)
+    neon_r = t * 255.0
+    neon_g = (1.0 - t) * 245.0 + t * 40.0
+    neon_b = (1.0 - t) * 255.0 + t * 210.0
+
+    out = np.stack([
+        base_r + edge * neon_r,
+        base_g + edge * neon_g,
+        base_b + edge * neon_b,
+    ], axis=-1)
+    return np.rint(np.clip(out, 0.0, 255.0)).astype(np.uint8)
 
 
 def make_executor(assets_dir=None, codes=None):
@@ -227,24 +252,15 @@ class GpuKernelTest(unittest.TestCase):
         np.testing.assert_array_equal(out, ref)
 
     # ------------------------------------------------------------ EXTRA_1
-    def test_sobel_known_step_and_matches_reference(self):
-        uniform = np.full((20, 20, 3), 90, dtype=np.uint8)
-        out_u, _ = self.run_filter("EXTRA_1", uniform, intensity=1.0)
-        self.assertTrue((out_u == 0).all())
-
-        step = np.zeros((16, 16, 3), dtype=np.uint8)
-        step[:, 8:] = [20, 30, 40]
-        out_s, _ = self.run_filter("EXTRA_1", step, intensity=1.0)
-        # En la frontera x=7 y x=8: Gx = 4 * delta, Gy = 0 -> (80, 120, 160)
-        np.testing.assert_array_equal(out_s[8, 7], np.array([80, 120, 160], dtype=np.uint8))
-        np.testing.assert_array_equal(out_s[8, 8], np.array([80, 120, 160], dtype=np.uint8))
-
+    def test_cyber_neon_matches_reference(self):
         rng = np.random.default_rng(14)
         img = rng.integers(0, 256, (41, 55, 3), dtype=np.uint8)
-        for intensity in (0.5, 1.0, 2.0):
-            with self.subTest(intensity=intensity):
-                out, _ = self.run_filter("EXTRA_1", img, intensity=intensity)
-                ref = sobel_reference(img, intensity)
+        for shift_px, intensity in ((4, 0.6), (10, 1.0), (20, 2.2)):
+            with self.subTest(shift_px=shift_px, intensity=intensity):
+                out, _ = self.run_filter(
+                    "EXTRA_1", img, kernel_size=shift_px, intensity=intensity
+                )
+                ref = cyber_neon_reference(img, shift_px, intensity)
                 self.assertLessEqual(np.abs(out.astype(int) - ref.astype(int)).max(), 1)
 
 

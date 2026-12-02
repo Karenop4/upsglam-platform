@@ -64,7 +64,7 @@ class FilterRegistryTest(unittest.TestCase):
 
     def test_rejects_unsupported_parameter(self):
         with self.assertRaises(InvalidParametersError):
-            resolve_parameters(FilterParameters("LAPLACIANO", intensity=1.0))
+            resolve_parameters(FilterParameters("LAPLACIANO", kernel_size=5))
 
     def test_rejects_out_of_range_and_even_sizes(self):
         for bad in (FilterParameters("MEDIA", kernel_size=4),
