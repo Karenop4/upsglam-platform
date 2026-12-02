@@ -6,6 +6,7 @@ import '../../../../core/errors/failures.dart';
 import '../../../../core/network/dio_client.dart';
 import '../models/comment_model.dart';
 import '../models/post_model.dart';
+import '../models/story_model.dart';
 
 /// Capa: Data (Feature: feed - Remote REST Datasource)
 /// Responsabilidad: Consumo reactivo de ms-social a través del API Gateway
@@ -149,6 +150,59 @@ class SocialRemoteDatasource {
   Future<void> deleteComment(String commentId) async {
     try {
       await dioClient.client.delete<void>('/social/comments/$commentId');
+    } on DioException catch (e) {
+      throw _unwrapFailure(e);
+    }
+  }
+
+  Future<List<StoryModel>> getActiveStories({int limit = 50}) async {
+    try {
+      final response = await dioClient.client.get<dynamic>(
+        '/social/stories',
+        queryParameters: {'limit': limit},
+      );
+      final decoded = _decodeJson(response.data);
+      final data = decoded is List ? decoded : const [];
+      return data
+          .whereType<Map>()
+          .map((e) => StoryModel.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+    } on DioException catch (e) {
+      throw _unwrapFailure(e);
+    }
+  }
+
+  Future<StoryModel> createStory({
+    required String imageUrl,
+    String? caption,
+    String? processingRequestId,
+  }) async {
+    try {
+      final payload = <String, dynamic>{
+        'imageUrl': imageUrl,
+      };
+      if (caption != null && caption.trim().isNotEmpty) {
+        payload['caption'] = caption.trim();
+      }
+      if (processingRequestId != null) {
+        payload['processingRequestId'] = processingRequestId;
+      }
+      final response = await dioClient.client.post<dynamic>(
+        '/social/stories',
+        data: payload,
+      );
+      final decoded = _decodeJson(response.data);
+      return StoryModel.fromJson(
+        Map<String, dynamic>.from(decoded as Map),
+      );
+    } on DioException catch (e) {
+      throw _unwrapFailure(e);
+    }
+  }
+
+  Future<void> deleteStory(String storyId) async {
+    try {
+      await dioClient.client.delete<void>('/social/stories/$storyId');
     } on DioException catch (e) {
       throw _unwrapFailure(e);
     }

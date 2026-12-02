@@ -115,6 +115,31 @@ class SocialRealtimeDatasource {
             );
           },
         )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'stories',
+          callback: (payload) {
+            final storyId = payload.newRecord['id']?.toString();
+            if (storyId == null) return;
+            _emit(
+              StoryInsertedEvent(
+                storyId: storyId,
+                userId: payload.newRecord['user_id']?.toString(),
+              ),
+            );
+          },
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.delete,
+          schema: 'public',
+          table: 'stories',
+          callback: (payload) {
+            final storyId = payload.oldRecord['id']?.toString();
+            if (storyId == null) return;
+            _emit(StoryDeletedEvent(storyId: storyId));
+          },
+        )
         .subscribe();
   }
 

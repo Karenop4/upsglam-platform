@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import '../entities/comment_entity.dart';
 import '../entities/feed_realtime_event.dart';
 import '../entities/post_entity.dart';
+import '../entities/story_entity.dart';
 
 /// Capa: Domain (Feature: feed - Repository Contract)
 /// Responsabilidad: Contrato puro para operaciones del feed, interacciones y
@@ -16,8 +17,10 @@ abstract class FeedRepository {
 
   Future<PostEntity> createPost({
     required String userId,
-    required Uint8List imageBytes,
-    required String fileExtension,
+    Uint8List? imageBytes,
+    String fileExtension = 'jpg',
+    String? preUploadedImageUrl,
+    String? processingRequestId,
     String? caption,
   });
 
@@ -37,6 +40,19 @@ abstract class FeedRepository {
 
   Future<void> deleteComment(String commentId);
 
-  /// Stream broadcast con cambios en vivo de posts, likes y comentarios.
+  Future<List<StoryEntity>> getActiveStories({int limit = 50});
+
+  Future<StoryEntity> createStory({
+    required String userId,
+    Uint8List? imageBytes,
+    String fileExtension = 'jpg',
+    String? preUploadedImageUrl,
+    String? processingRequestId,
+    String? caption,
+  });
+
+  Future<void> deleteStory(String storyId);
+
+  /// Stream broadcast con cambios en vivo de posts, historias, likes y comentarios.
   Stream<FeedRealtimeEvent> watchFeedEvents();
 }
