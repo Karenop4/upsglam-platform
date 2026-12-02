@@ -24,4 +24,20 @@ abstract class ProfileRepository {
     required Uint8List bytes,
     required String fileExtension,
   });
+
+  Future<void> followUser(String profileId);
+
+  Future<void> unfollowUser(String profileId);
+
+  Future<List<UserProfileEntity>> getFollowers(
+    String profileId, {
+    int limit = 20,
+    int offset = 0,
+  });
+
+  Future<List<UserProfileEntity>> getFollowing(
+    String profileId, {
+    int limit = 20,
+    int offset = 0,
+  });
 }

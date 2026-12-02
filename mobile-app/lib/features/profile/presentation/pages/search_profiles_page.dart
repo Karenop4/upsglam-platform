@@ -6,6 +6,7 @@ import '../../../../core/errors/failures.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/brand_widgets.dart';
 import '../../../feed/domain/repositories/feed_repository.dart';
+import '../../../studio/domain/repositories/processing_repository.dart';
 import '../../domain/entities/user_profile_entity.dart';
 import '../../domain/repositories/profile_repository.dart';
 import 'profile_page.dart';
@@ -17,12 +18,16 @@ class SearchProfilesPage extends StatefulWidget {
   final String currentUserId;
   final ProfileRepository profileRepository;
   final FeedRepository feedRepository;
+  final ProcessingRepository processingRepository;
+  final VoidCallback? onSocialChanged;
 
   const SearchProfilesPage({
     super.key,
     required this.currentUserId,
     required this.profileRepository,
     required this.feedRepository,
+    required this.processingRepository,
+    this.onSocialChanged,
   });
 
   @override
@@ -92,6 +97,8 @@ class _SearchProfilesPageState extends State<SearchProfilesPage> {
           currentUserId: widget.currentUserId,
           profileRepository: widget.profileRepository,
           feedRepository: widget.feedRepository,
+          processingRepository: widget.processingRepository,
+          onSocialChanged: widget.onSocialChanged,
         ),
       ),
     );

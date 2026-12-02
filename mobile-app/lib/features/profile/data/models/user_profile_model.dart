@@ -6,6 +6,9 @@ class UserProfileModel extends UserProfileEntity {
     required super.username,
     super.bio,
     super.avatarUrl,
+    super.followersCount = 0,
+    super.followingCount = 0,
+    super.followedByMe = false,
     required super.createdAt,
     super.updatedAt,
   });
@@ -25,6 +28,9 @@ class UserProfileModel extends UserProfileEntity {
       bio: (rawBio != null && rawBio.trim().isNotEmpty) ? rawBio : null,
       avatarUrl:
           (rawAvatar != null && rawAvatar.trim().isNotEmpty) ? rawAvatar : null,
+      followersCount: (json['followersCount'] as num?)?.toInt() ?? 0,
+      followingCount: (json['followingCount'] as num?)?.toInt() ?? 0,
+      followedByMe: json['followedByMe'] as bool? ?? false,
       createdAt:
           (rawCreated != null ? DateTime.tryParse(rawCreated)?.toLocal() : null) ??
               DateTime.now(),

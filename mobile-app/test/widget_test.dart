@@ -12,12 +12,18 @@ import 'package:upsglam_mobile/core/widgets/brand_widgets.dart';
 import 'package:upsglam_mobile/features/auth/domain/repositories/auth_repository.dart';
 import 'package:upsglam_mobile/features/feed/data/models/comment_model.dart';
 import 'package:upsglam_mobile/features/feed/data/models/post_model.dart';
+import 'package:upsglam_mobile/features/feed/data/models/story_model.dart';
 import 'package:upsglam_mobile/features/feed/domain/entities/comment_entity.dart';
 import 'package:upsglam_mobile/features/feed/domain/entities/feed_realtime_event.dart';
 import 'package:upsglam_mobile/features/feed/domain/entities/post_entity.dart';
+import 'package:upsglam_mobile/features/feed/domain/entities/story_entity.dart';
 import 'package:upsglam_mobile/features/feed/domain/repositories/feed_repository.dart';
+import 'package:upsglam_mobile/features/profile/data/models/user_profile_model.dart';
 import 'package:upsglam_mobile/features/profile/domain/entities/user_profile_entity.dart';
 import 'package:upsglam_mobile/features/profile/domain/repositories/profile_repository.dart';
+import 'package:upsglam_mobile/features/studio/domain/entities/filter_option.dart';
+import 'package:upsglam_mobile/features/studio/domain/entities/processing_job_entity.dart';
+import 'package:upsglam_mobile/features/studio/domain/repositories/processing_repository.dart';
 import 'package:upsglam_mobile/main.dart';
 
 class _FakeAuthRepository implements AuthRepository {
@@ -103,6 +109,65 @@ class _FakeProfileRepository implements ProfileRepository {
     myProfile = myProfile.copyWith(avatarUrl: 'https://cdn.example.com/a.jpg');
     return myProfile;
   }
+
+  @override
+  Future<void> followUser(String profileId) async {}
+
+  @override
+  Future<void> unfollowUser(String profileId) async {}
+
+  @override
+  Future<List<UserProfileEntity>> getFollowers(
+    String profileId, {
+    int limit = 20,
+    int offset = 0,
+  }) async =>
+      const [];
+
+  @override
+  Future<List<UserProfileEntity>> getFollowing(
+    String profileId, {
+    int limit = 20,
+    int offset = 0,
+  }) async =>
+      const [];
+}
+
+class _FakeProcessingRepository implements ProcessingRepository {
+  @override
+  Future<List<FilterOption>> getFilters() async => const [
+        FilterOption(
+          code: 'MEDIA',
+          displayName: 'Media',
+          description: 'Box blur',
+          kind: 'CONVOLUTION',
+        ),
+      ];
+
+  @override
+  Future<ProcessingJobEntity> processImage({
+    required Uint8List imageBytes,
+    required String fileExtension,
+    required String filterCode,
+    int? kernelSize,
+    double? intensity,
+  }) async {
+    return ProcessingJobEntity(
+      id: 'job-1',
+      userId: 'user-123',
+      filterCode: filterCode,
+      status: 'COMPLETED',
+      processedImageUrl: 'https://cdn.example.com/processed.png',
+      createdAt: DateTime.now(),
+    );
+  }
+
+  @override
+  Future<List<ProcessingJobEntity>> getHistory({
+    int limit = 20,
+    int offset = 0,
+  }) async =>
+      const [];
 }
 
 class _FakeFeedRepository implements FeedRepository {
@@ -121,15 +186,18 @@ class _FakeFeedRepository implements FeedRepository {
   @override
   Future<PostEntity> createPost({
     required String userId,
-    required Uint8List imageBytes,
-    required String fileExtension,
+    Uint8List? imageBytes,
+    String fileExtension = 'jpg',
+    String? preUploadedImageUrl,
+    String? processingRequestId,
     String? caption,
   }) async {
     return PostEntity(
       id: 'p-new',
       userId: userId,
       authorUsername: 'camila_foto',
-      imageUrl: 'https://cdn.example.com/new.jpg',
+      processingRequestId: processingRequestId,
+      imageUrl: preUploadedImageUrl ?? 'https://cdn.example.com/new.jpg',
       caption: caption,
       likesCount: 0,
       commentsCount: 0,
@@ -173,6 +241,35 @@ class _FakeFeedRepository implements FeedRepository {
 
   @override
   Future<void> deleteComment(String commentId) async {}
+
+  @override
+  Future<List<StoryEntity>> getActiveStories({int limit = 50}) async =>
+      const [];
+
+  @override
+  Future<StoryEntity> createStory({
+    required String userId,
+    Uint8List? imageBytes,
+    String fileExtension = 'jpg',
+    String? preUploadedImageUrl,
+    String? processingRequestId,
+    String? caption,
+  }) async {
+    final now = DateTime.now();
+    return StoryEntity(
+      id: 's-new',
+      userId: userId,
+      authorUsername: 'camila_foto',
+      processingRequestId: processingRequestId,
+      imageUrl: preUploadedImageUrl ?? 'https://cdn.example.com/story.jpg',
+      caption: caption,
+      createdAt: now,
+      expiresAt: now.add(const Duration(hours: 24)),
+    );
+  }
+
+  @override
+  Future<void> deleteStory(String storyId) async {}
 
   @override
   Stream<FeedRealtimeEvent> watchFeedEvents() => _events.stream;
@@ -296,6 +393,36 @@ void main() {
 
       expect(comment.authorUsername, 'mateo');
       expect(comment.content, 'Gran filtro!');
+
+      final story = StoryModel.fromJson({
+        'id': 's-1',
+        'userId': 'u-1',
+        'authorUsername': 'camila_foto',
+        'authorAvatarUrl': null,
+        'processingRequestId': 'req-1',
+        'imageUrl': 'https://cdn.example.com/story.jpg',
+        'caption': 'Hola UPS!',
+        'createdAt': '2026-11-29T12:00:00Z',
+        'expiresAt': '2026-11-30T12:00:00Z',
+      });
+
+      expect(story.authorUsername, 'camila_foto');
+      expect(story.caption, 'Hola UPS!');
+
+      final profile = UserProfileModel.fromJson({
+        'id': 'u-1',
+        'username': 'camila_foto',
+        'bio': 'Fotografía',
+        'avatarUrl': 'https://cdn.example.com/a.jpg',
+        'followersCount': 15,
+        'followingCount': 8,
+        'followedByMe': true,
+        'createdAt': '2026-11-29T12:00:00Z',
+      });
+
+      expect(profile.followersCount, 15);
+      expect(profile.followingCount, 8);
+      expect(profile.followedByMe, isTrue);
     });
   });
 
@@ -308,6 +435,7 @@ void main() {
       await apiConfig.init();
       final authRepo = _FakeAuthRepository();
       final profileRepo = _FakeProfileRepository();
+      final processingRepo = _FakeProcessingRepository();
       final feedRepo = _FakeFeedRepository();
       addTearDown(() async {
         await authRepo.dispose();
@@ -325,6 +453,7 @@ void main() {
           dioClient: dioClient,
           authRepository: authRepo,
           profileRepository: profileRepo,
+          processingRepository: processingRepo,
           feedRepository: feedRepo,
         ),
       );

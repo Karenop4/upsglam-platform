@@ -111,6 +111,68 @@ class ProfileRepositoryImpl implements ProfileRepository {
     return updateMyProfile(avatarUrl: publicUrl);
   }
 
+  @override
+  Future<void> followUser(String profileId) async {
+    try {
+      await dioClient.client.post<void>('/social/profile/$profileId/follow');
+    } on DioException catch (e) {
+      throw _unwrapFailure(e);
+    }
+  }
+
+  @override
+  Future<void> unfollowUser(String profileId) async {
+    try {
+      await dioClient.client.delete<void>('/social/profile/$profileId/follow');
+    } on DioException catch (e) {
+      throw _unwrapFailure(e);
+    }
+  }
+
+  @override
+  Future<List<UserProfileEntity>> getFollowers(
+    String profileId, {
+    int limit = 20,
+    int offset = 0,
+  }) async {
+    try {
+      final response = await dioClient.client.get<dynamic>(
+        '/social/profile/$profileId/followers',
+        queryParameters: {'limit': limit, 'offset': offset},
+      );
+      final decoded = _decodeJson(response.data);
+      final data = decoded is List ? decoded : const [];
+      return data
+          .whereType<Map>()
+          .map((e) => UserProfileModel.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+    } on DioException catch (e) {
+      throw _unwrapFailure(e);
+    }
+  }
+
+  @override
+  Future<List<UserProfileEntity>> getFollowing(
+    String profileId, {
+    int limit = 20,
+    int offset = 0,
+  }) async {
+    try {
+      final response = await dioClient.client.get<dynamic>(
+        '/social/profile/$profileId/following',
+        queryParameters: {'limit': limit, 'offset': offset},
+      );
+      final decoded = _decodeJson(response.data);
+      final data = decoded is List ? decoded : const [];
+      return data
+          .whereType<Map>()
+          .map((e) => UserProfileModel.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+    } on DioException catch (e) {
+      throw _unwrapFailure(e);
+    }
+  }
+
   Failure _unwrapFailure(DioException error) {
     if (error.error is Failure) {
       return error.error! as Failure;

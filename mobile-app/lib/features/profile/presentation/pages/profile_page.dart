@@ -13,8 +13,11 @@ import '../../../feed/domain/repositories/feed_repository.dart';
 import '../../../feed/presentation/pages/create_post_page.dart';
 import '../../../feed/presentation/widgets/comments_bottom_sheet.dart';
 import '../../../feed/presentation/widgets/post_card.dart';
+import '../../../studio/domain/repositories/processing_repository.dart';
 import '../../domain/entities/user_profile_entity.dart';
 import '../../domain/repositories/profile_repository.dart';
+import '../widgets/follow_list_bottom_sheet.dart';
+import 'profile_history_page.dart';
 
 /// Capa: Presentation (Feature: profile - Profile Page)
 /// Responsabilidad: Muestra el perfil propio (con edición de avatar, bio,
@@ -24,8 +27,10 @@ class ProfilePage extends StatefulWidget {
   final String currentUserId;
   final ProfileRepository profileRepository;
   final FeedRepository feedRepository;
+  final ProcessingRepository processingRepository;
   final AuthRepository? authRepository;
   final ApiConfig? apiConfig;
+  final VoidCallback? onSocialChanged;
 
   const ProfilePage({
     super.key,
@@ -33,8 +38,10 @@ class ProfilePage extends StatefulWidget {
     required this.currentUserId,
     required this.profileRepository,
     required this.feedRepository,
+    required this.processingRepository,
     this.authRepository,
     this.apiConfig,
+    this.onSocialChanged,
   });
 
   bool get isMe => profileId == currentUserId;
@@ -50,6 +57,7 @@ class _ProfilePageState extends State<ProfilePage> {
   List<PostEntity> _posts = const [];
   bool _isLoading = true;
   bool _isUploadingAvatar = false;
+  bool _isTogglingFollow = false;
   String? _error;
 
   @override
@@ -158,6 +166,7 @@ class _ProfilePageState extends State<ProfilePage> {
       );
       if (!mounted) return;
       setState(() => _profile = updated);
+      widget.onSocialChanged?.call();
       _showSnackBar('Foto de perfil actualizada', isError: false);
     } on Failure catch (failure) {
       if (!mounted) return;
@@ -172,6 +181,60 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  Future<void> _toggleFollow() async {
+    final profile = _profile;
+    if (profile == null || widget.isMe || _isTogglingFollow) return;
+
+    final wasFollowing = profile.followedByMe;
+    final nextCount =
+        (profile.followersCount + (wasFollowing ? -1 : 1)).clamp(0, 1 << 30);
+
+    setState(() {
+      _isTogglingFollow = true;
+      _profile = profile.copyWith(
+        followedByMe: !wasFollowing,
+        followersCount: nextCount,
+      );
+    });
+
+    try {
+      if (wasFollowing) {
+        await widget.profileRepository.unfollowUser(profile.id);
+      } else {
+        await widget.profileRepository.followUser(profile.id);
+      }
+      widget.onSocialChanged?.call();
+    } on Failure catch (failure) {
+      if (!mounted) return;
+      setState(() => _profile = profile);
+      _showSnackBar(failure.message, isError: true);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _profile = profile);
+      _showSnackBar('No se pudo actualizar el seguimiento.', isError: true);
+    } finally {
+      if (mounted) {
+        setState(() => _isTogglingFollow = false);
+      }
+    }
+  }
+
+  void _openFollowList({required bool isFollowers}) {
+    FollowListBottomSheet.show(
+      context,
+      profileId: widget.profileId,
+      currentUserId: widget.currentUserId,
+      isFollowers: isFollowers,
+      profileRepository: widget.profileRepository,
+      feedRepository: widget.feedRepository,
+      processingRepository: widget.processingRepository,
+      onSocialChanged: () {
+        widget.onSocialChanged?.call();
+        _loadData();
+      },
+    );
+  }
+
   Future<void> _editProfile() async {
     final profile = _profile;
     if (profile == null) return;
@@ -181,44 +244,130 @@ class _ProfilePageState extends State<ProfilePage> {
 
     final result = await showDialog<({String username, String bio})>(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppColors.midnightSurface,
-        title: const Text('Editar perfil'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: usernameCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Username',
-                prefixIcon: Icon(Icons.alternate_email_rounded),
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          final current = _profile ?? profile;
+          final hasAvatar = current.avatarUrl != null &&
+              current.avatarUrl!.trim().isNotEmpty;
+          final initial = current.username.isNotEmpty
+              ? current.username[0].toUpperCase()
+              : 'U';
+
+          return AlertDialog(
+            backgroundColor: AppColors.midnightSurface,
+            title: const Text('Editar perfil'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  GestureDetector(
+                    onTap: _isUploadingAvatar
+                        ? null
+                        : () async {
+                            await _changeAvatar();
+                            if (context.mounted) {
+                              setDialogState(() {});
+                            }
+                          },
+                    child: Column(
+                      children: [
+                        Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            CircleAvatar(
+                              radius: 36,
+                              backgroundColor: AppColors.midnightElevated,
+                              backgroundImage: hasAvatar
+                                  ? NetworkImage(current.avatarUrl!)
+                                  : null,
+                              child: _isUploadingAvatar
+                                  ? const CircularProgressIndicator(
+                                      strokeWidth: 2.2,
+                                      color: AppColors.gold,
+                                    )
+                                  : (hasAvatar
+                                      ? null
+                                      : Text(
+                                          initial,
+                                          style: const TextStyle(
+                                            color: AppColors.champagneLight,
+                                            fontSize: 22,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        )),
+                            ),
+                            Positioned(
+                              right: -2,
+                              bottom: -2,
+                              child: Container(
+                                padding: const EdgeInsets.all(5),
+                                decoration: BoxDecoration(
+                                  gradient: AppGradients.goldButton,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: AppColors.midnightSurface,
+                                    width: 2,
+                                  ),
+                                ),
+                                child: const Icon(
+                                  Icons.camera_alt_rounded,
+                                  size: 13,
+                                  color: AppColors.midnightDeep,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          _isUploadingAvatar
+                              ? 'Subiendo foto...'
+                              : 'Cambiar foto de perfil',
+                          style: const TextStyle(
+                            color: AppColors.champagneLight,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: usernameCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Username',
+                      prefixIcon: Icon(Icons.alternate_email_rounded),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: bioCtrl,
+                    maxLines: 3,
+                    maxLength: 300,
+                    decoration: const InputDecoration(
+                      labelText: 'Biografía',
+                      hintText: 'Cuéntales algo sobre ti...',
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: bioCtrl,
-              maxLines: 3,
-              maxLength: 300,
-              decoration: const InputDecoration(
-                labelText: 'Biografía',
-                hintText: 'Cuéntales algo sobre ti...',
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Cancelar'),
               ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancelar'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop((
-              username: usernameCtrl.text.trim(),
-              bio: bioCtrl.text.trim(),
-            )),
-            child: const Text('Guardar'),
-          ),
-        ],
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop((
+                  username: usernameCtrl.text.trim(),
+                  bio: bioCtrl.text.trim(),
+                )),
+                child: const Text('Guardar'),
+              ),
+            ],
+          );
+        },
       ),
     );
 
@@ -234,6 +383,7 @@ class _ProfilePageState extends State<ProfilePage> {
       );
       if (!mounted) return;
       setState(() => _profile = updated);
+      widget.onSocialChanged?.call();
       _showSnackBar('Perfil actualizado', isError: false);
     } on Failure catch (failure) {
       if (!mounted) return;
@@ -246,6 +396,7 @@ class _ProfilePageState extends State<ProfilePage> {
       context,
       currentUserId: widget.currentUserId,
       feedRepository: widget.feedRepository,
+      processingRepository: widget.processingRepository,
     );
     if (created != null && mounted) {
       setState(() => _posts = [created, ..._posts]);
@@ -323,6 +474,20 @@ class _ProfilePageState extends State<ProfilePage> {
           _profile != null ? '@${_profile!.username}' : (widget.isMe ? 'Mi Perfil' : 'Perfil'),
         ),
         actions: [
+          if (widget.isMe)
+            IconButton(
+              tooltip: 'Historial GPU',
+              icon: const Icon(Icons.memory_rounded),
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => ProfileHistoryPage(
+                      processingRepository: widget.processingRepository,
+                    ),
+                  ),
+                );
+              },
+            ),
           if (widget.isMe && widget.apiConfig != null)
             IconButton(
               tooltip: 'Configuración de API',
@@ -479,10 +644,25 @@ class _ProfilePageState extends State<ProfilePage> {
                       ),
                     ),
                   ],
-                  const SizedBox(height: 12),
-                  Text(
-                    '${_posts.length} ${_posts.length == 1 ? 'publicación' : 'publicaciones'}',
-                    style: textTheme.titleMedium,
+                  const SizedBox(height: 14),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      _StatCounter(
+                        count: _posts.length,
+                        label: 'Publicaciones',
+                      ),
+                      _StatCounter(
+                        count: profile.followersCount,
+                        label: 'Seguidores',
+                        onTap: () => _openFollowList(isFollowers: true),
+                      ),
+                      _StatCounter(
+                        count: profile.followingCount,
+                        label: 'Siguiendo',
+                        onTap: () => _openFollowList(isFollowers: false),
+                      ),
+                    ],
                   ),
                   if (widget.isMe) ...[
                     const SizedBox(height: 16),
@@ -504,6 +684,28 @@ class _ProfilePageState extends State<ProfilePage> {
                           ),
                         ),
                       ],
+                    ),
+                  ] else ...[
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      child: profile.followedByMe
+                          ? OutlinedButton.icon(
+                              onPressed:
+                                  _isTogglingFollow ? null : _toggleFollow,
+                              icon: const Icon(
+                                Icons.person_remove_outlined,
+                                size: 18,
+                              ),
+                              label: const Text('Siguiendo'),
+                            )
+                          : GoldGradientButton(
+                              label: 'Seguir',
+                              icon: Icons.person_add_alt_1_rounded,
+                              isLoading: _isTogglingFollow,
+                              onPressed:
+                                  _isTogglingFollow ? null : _toggleFollow,
+                            ),
                     ),
                   ],
                 ],
@@ -590,6 +792,52 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
         ],
       ),
+    );
+  }
+}
+
+class _StatCounter extends StatelessWidget {
+  final int count;
+  final String label;
+  final VoidCallback? onTap;
+
+  const _StatCounter({
+    required this.count,
+    required this.label,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            '$count',
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  color: AppColors.champagneLight,
+                  fontWeight: FontWeight.w700,
+                ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  fontSize: 12,
+                  color: AppColors.textSecondary,
+                ),
+          ),
+        ],
+      ),
+    );
+
+    if (onTap == null) return content;
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: content,
     );
   }
 }
