@@ -12,7 +12,7 @@ public interface ProfileUseCasePort {
 
     Mono<UserProfile> getMyProfile(UUID userId);
 
-    Mono<UserProfile> getProfileById(UUID profileId);
+    Mono<UserProfile> getProfileById(UUID viewerId, UUID profileId);
 
     Flux<UserProfile> searchByUsername(String query, int limit);
 

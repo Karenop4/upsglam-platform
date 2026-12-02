@@ -9,6 +9,9 @@ public record ProfileResponseDto(
         String username,
         String bio,
         String avatarUrl,
+        int followersCount,
+        int followingCount,
+        boolean followedByMe,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt
 ) {
@@ -18,6 +21,9 @@ public record ProfileResponseDto(
                 profile.username(),
                 profile.bio(),
                 profile.avatarUrl(),
+                profile.followersCount(),
+                profile.followingCount(),
+                profile.followedByMe(),
                 profile.createdAt(),
                 profile.updatedAt()
         );

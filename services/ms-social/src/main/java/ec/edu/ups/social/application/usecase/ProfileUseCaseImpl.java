@@ -4,6 +4,7 @@ import ec.edu.ups.social.domain.exception.DomainValidationException;
 import ec.edu.ups.social.domain.exception.ResourceNotFoundException;
 import ec.edu.ups.social.domain.model.UserProfile;
 import ec.edu.ups.social.domain.port.in.ProfileUseCasePort;
+import ec.edu.ups.social.domain.port.out.FollowRepositoryPort;
 import ec.edu.ups.social.domain.port.out.ProfileRepositoryPort;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -23,21 +24,32 @@ public class ProfileUseCaseImpl implements ProfileUseCasePort {
     private static final int MAX_URL_LENGTH = 2048;
 
     private final ProfileRepositoryPort profileRepository;
+    private final FollowRepositoryPort followRepository;
 
-    public ProfileUseCaseImpl(ProfileRepositoryPort profileRepository) {
+    public ProfileUseCaseImpl(
+            ProfileRepositoryPort profileRepository,
+            FollowRepositoryPort followRepository) {
         this.profileRepository = profileRepository;
+        this.followRepository = followRepository;
     }
 
     @Override
     public Mono<UserProfile> getMyProfile(UUID userId) {
-        return getProfileById(userId);
+        return getProfileById(userId, userId);
     }
 
     @Override
-    public Mono<UserProfile> getProfileById(UUID profileId) {
-        return profileRepository.findById(profileId)
+    public Mono<UserProfile> getProfileById(UUID viewerId, UUID profileId) {
+        Mono<UserProfile> profileMono = profileRepository.findById(profileId)
                 .switchIfEmpty(Mono.error(new ResourceNotFoundException(
                         "Perfil no encontrado para el usuario " + profileId)));
+        if (viewerId == null || viewerId.equals(profileId)) {
+            return profileMono;
+        }
+        return profileMono.flatMap(profile ->
+                followRepository.isFollowing(viewerId, profileId)
+                        .onErrorReturn(false)
+                        .map(profile::withFollowedByMe));
     }
 
     @Override
