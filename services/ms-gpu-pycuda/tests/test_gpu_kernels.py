@@ -49,6 +49,52 @@ def pixel_art_reference(img: np.ndarray, cells_long_side: int) -> np.ndarray:
     return out
 
 
+def mean_reference(img: np.ndarray, radius: int) -> np.ndarray:
+    padded = np.pad(img.astype(np.float32), ((radius, radius), (radius, radius), (0, 0)), mode="edge")
+    h, w, c = img.shape
+    acc = np.zeros((h, w, c), dtype=np.float32)
+    side = 2 * radius + 1
+    for dy in range(side):
+        for dx in range(side):
+            acc += padded[dy:dy + h, dx:dx + w]
+    return np.rint(np.clip(acc / float(side * side), 0.0, 255.0)).astype(np.uint8)
+
+
+def sharpen_reference(img: np.ndarray, intensity: float) -> np.ndarray:
+    p = np.pad(img.astype(np.float32), ((1, 1), (1, 1), (0, 0)), mode="edge")
+    h, w, _ = img.shape
+    center = p[1:1 + h, 1:1 + w]
+    neighbors = p[1:1 + h, 0:w] + p[1:1 + h, 2:2 + w] + p[0:h, 1:1 + w] + p[2:2 + h, 1:1 + w]
+    res = (1.0 + 4.0 * intensity) * center - intensity * neighbors
+    return np.rint(np.clip(res, 0.0, 255.0)).astype(np.uint8)
+
+
+def laplacian_reference(img: np.ndarray) -> np.ndarray:
+    p = np.pad(img.astype(np.float32), ((1, 1), (1, 1), (0, 0)), mode="edge")
+    h, w, _ = img.shape
+    center = p[1:1 + h, 1:1 + w]
+    total = np.zeros_like(center)
+    for dy in range(3):
+        for dx in range(3):
+            if dy == 1 and dx == 1:
+                continue
+            total += p[dy:dy + h, dx:dx + w]
+    res = np.abs(8.0 * center - total)
+    return np.rint(np.clip(res, 0.0, 255.0)).astype(np.uint8)
+
+
+def sobel_reference(img: np.ndarray, intensity: float) -> np.ndarray:
+    p = np.pad(img.astype(np.float32), ((1, 1), (1, 1), (0, 0)), mode="edge")
+    h, w, _ = img.shape
+    tl, tc, tr = p[0:h, 0:w], p[0:h, 1:1 + w], p[0:h, 2:2 + w]
+    ml, mr = p[1:1 + h, 0:w], p[1:1 + h, 2:2 + w]
+    bl, bc, br = p[2:2 + h, 0:w], p[2:2 + h, 1:1 + w], p[2:2 + h, 2:2 + w]
+    gx = (-tl + tr) + (-2.0 * ml + 2.0 * mr) + (-bl + br)
+    gy = (-tl - 2.0 * tc - tr) + (bl + 2.0 * bc + br)
+    mag = intensity * np.sqrt(gx * gx + gy * gy)
+    return np.rint(np.clip(mag, 0.0, 255.0)).astype(np.uint8)
+
+
 def make_executor(assets_dir=None, codes=None):
     settings = Settings.from_env()
     ex = PyCudaKernelExecutor(_CTX, settings.kernels_dir, Path(assets_dir) if assets_dir else settings.assets_dir)
@@ -139,6 +185,67 @@ class GpuKernelTest(unittest.TestCase):
         self.assertGreater(m.kernel_time_ms, 0)
         self.assertGreater(m.transfer_time_ms, 0)
         self.assertTrue(m.device_name)
+
+    # -------------------------------------------------------------- MEDIA
+    def test_mean_uniform_and_matches_reference(self):
+        uniform = np.full((24, 32, 3), [40, 120, 210], dtype=np.uint8)
+        out_u, _ = self.run_filter("MEDIA", uniform, kernel_size=5)
+        np.testing.assert_array_equal(out_u, uniform)
+
+        rng = np.random.default_rng(11)
+        for shape, k in (((1, 1, 3), 3), ((19, 27, 3), 5), ((64, 80, 3), 9)):
+            with self.subTest(shape=shape, k=k):
+                img = rng.integers(0, 256, shape, dtype=np.uint8)
+                out, _ = self.run_filter("MEDIA", img, kernel_size=k)
+                ref = mean_reference(img, k // 2)
+                self.assertLessEqual(np.abs(out.astype(int) - ref.astype(int)).max(), 1)
+
+    # ------------------------------------------------------------ NITIDEZ
+    def test_sharpen_uniform_and_matches_reference(self):
+        uniform = np.full((20, 20, 3), [80, 140, 200], dtype=np.uint8)
+        out_u, _ = self.run_filter("NITIDEZ", uniform, intensity=1.5)
+        np.testing.assert_array_equal(out_u, uniform)
+
+        rng = np.random.default_rng(12)
+        img = rng.integers(0, 256, (45, 63, 3), dtype=np.uint8)
+        for intensity in (0.5, 1.0, 2.5):
+            with self.subTest(intensity=intensity):
+                out, _ = self.run_filter("NITIDEZ", img, intensity=intensity)
+                ref = sharpen_reference(img, intensity)
+                self.assertLessEqual(np.abs(out.astype(int) - ref.astype(int)).max(), 1)
+
+    # --------------------------------------------------------- LAPLACIANO
+    def test_laplacian_uniform_is_zero_and_matches_reference(self):
+        uniform = np.full((20, 20, 3), 123, dtype=np.uint8)
+        out_u, _ = self.run_filter("LAPLACIANO", uniform)
+        self.assertTrue((out_u == 0).all())
+
+        rng = np.random.default_rng(13)
+        img = rng.integers(0, 256, (37, 51, 3), dtype=np.uint8)
+        out, _ = self.run_filter("LAPLACIANO", img)
+        ref = laplacian_reference(img)
+        np.testing.assert_array_equal(out, ref)
+
+    # ------------------------------------------------------------ EXTRA_1
+    def test_sobel_known_step_and_matches_reference(self):
+        uniform = np.full((20, 20, 3), 90, dtype=np.uint8)
+        out_u, _ = self.run_filter("EXTRA_1", uniform, intensity=1.0)
+        self.assertTrue((out_u == 0).all())
+
+        step = np.zeros((16, 16, 3), dtype=np.uint8)
+        step[:, 8:] = [20, 30, 40]
+        out_s, _ = self.run_filter("EXTRA_1", step, intensity=1.0)
+        # En la frontera x=7 y x=8: Gx = 4 * delta, Gy = 0 -> (80, 120, 160)
+        np.testing.assert_array_equal(out_s[8, 7], np.array([80, 120, 160], dtype=np.uint8))
+        np.testing.assert_array_equal(out_s[8, 8], np.array([80, 120, 160], dtype=np.uint8))
+
+        rng = np.random.default_rng(14)
+        img = rng.integers(0, 256, (41, 55, 3), dtype=np.uint8)
+        for intensity in (0.5, 1.0, 2.0):
+            with self.subTest(intensity=intensity):
+                out, _ = self.run_filter("EXTRA_1", img, intensity=intensity)
+                ref = sobel_reference(img, intensity)
+                self.assertLessEqual(np.abs(out.astype(int) - ref.astype(int)).max(), 1)
 
 
 @unittest.skipUnless(GPU_OK, "Requiere GPU NVIDIA + PyCUDA")
