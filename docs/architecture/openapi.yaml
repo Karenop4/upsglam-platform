@@ -115,7 +115,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProcessingError'
         '502':
-          description: GPU_PROCESSING_FAILED (error CUDA / kernel) o STORAGE_ERROR. Job FAILED.
+          description: GPU_PROCESSING_FAILED (error CUDA / kernel), STORAGE_ERROR o PERSISTENCE_ERROR. Job FAILED (jobId null si no llegó a crearse).
           content:
             application/json:
               schema:
@@ -616,6 +616,7 @@ components:
         - GPU_PROCESSING_FAILED
         - GPU_TIMEOUT
         - STORAGE_ERROR
+        - PERSISTENCE_ERROR
         - JOB_NOT_FOUND
         - RESULT_NOT_FOUND
         - INTERRUPTED
