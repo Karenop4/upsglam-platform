@@ -72,7 +72,7 @@ extern "C" __global__ void <function_name>(
    - **Color del neón:** mezcla entre cian $(0, 245, 255)$ y magenta $(255, 40, 210)$ con $t = 0.5 + 0.5\sin(\operatorname{atan2}(G_y, G_x) + 0.01\,x)$, así el color depende de la orientación del borde.
    - **Salida:** $\text{base} + \text{edge}\cdot\text{neón}$ por canal, `float32`, redondeo y saturación $[0, 255]$.
    - **Validación:** `test_cyber_neon_matches_reference` compara con una referencia NumPy para varios `shift_px` e `intensity`.
-   - `sobel_kernel.cu` (`sobel_gradient_filter_kernel`, magnitud de Sobel por canal) fue la primera versión de EXTRA_1. Sigue en el repositorio, pero **no está registrado** en `FILTER_REGISTRY`.
+   - La primera versión de EXTRA_1 era la magnitud de Sobel por canal (`sobel_kernel.cu`). Se reemplazó por este efecto y se eliminó del repositorio; queda en el historial de git.
 6. **`EXTRA_2`**, Pixel Art / mosaico (implementado). Reducción por bloque más cuantización de color. **No es una convolución.**
    - **Tamaño de celda relativo a la imagen:** $S = \lceil \max(W,H) / N \rceil$, con $N$ = `kernelSize` = número de bloques en el lado largo. Por ejemplo, una foto de 4000×3000 con $N = 80$ (el valor por defecto) da celdas de 50 px y 80×60 bloques. Así el efecto se ve igual en cualquier resolución.
    - **Distribución del trabajo:**

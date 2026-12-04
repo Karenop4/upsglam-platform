@@ -17,7 +17,7 @@ Cliente Flutter de la plataforma **UPSGlam** con Clean Architecture, identidad v
   - **Seguidores:** botón Seguir/Siguiendo optimista y listas de seguidores y seguidos (`follow_list_bottom_sheet.dart`) con navegación al perfil.
   - **Mi Perfil:** foto de perfil editable (cámara/galería subida a `upsglam-images/{userId}/avatars/`), edición de `@username`/bio, subida rápida de fotos y grilla de publicaciones de 3 columnas.
   - **Historial GPU** (`profile_history_page.dart`): procesamientos propios desde `GET /processing/history`, con las métricas CUDA reales de cada trabajo.
-- **Procesamiento (`features/studio/`):** capa de datos y dominio del cliente de `ms-processing` (`/processing/filters`, `/jobs`, `/history`), usada por la creación de publicaciones y por el historial. `studio_page.dart` todavía es un placeholder.
+- **Procesamiento (`features/studio/`):** capa de datos y dominio del cliente de `ms-processing` (`/processing/filters`, `/jobs`, `/history`), usada por la creación de publicaciones y por el historial.
 
 ## Ejecución en desarrollo
 
