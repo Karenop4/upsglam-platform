@@ -58,74 +58,30 @@ En Git Bash para Windows, anteponga `MSYS_NO_PATHCONV=1` para que no se traduzca
 con una referencia NumPy y verifica que 12 solicitudes concurrentes reciben cada
 una su propio resultado.
 
-## 3. Pruebas de carga (k6)
+## 3. Plan de carga, estrés y recuperación (k6)
 
-Ver [load-tests/README.md](../../load-tests/README.md) para las credenciales. El
-resumen JSON nunca incluye los access tokens: `handleSummary` los elimina.
+El plan completo se ejecuta con un solo comando. Metodología, fases, condiciones de finalización y verificaciones en [load-tests/README.md](../../load-tests/README.md):
 
 ```bash
-mkdir -p docs/evidence/load
-cd load-tests
-for sc in smoke burst sustained; do
-  k6 run -e SCENARIO=$sc -e TOKEN=... -e TOKEN_B=...     -e SUMMARY_PATH=../docs/evidence/load/$(date +%F)_k6-$sc.json     gpu_concurrency_test.js 2>&1 | tee ../docs/evidence/load/$(date +%F)_k6-$sc.txt
-done
-cd ..
-
-# Utilización de la GPU durante la carga sostenida (en otra terminal)
-nvidia-smi dmon -s um -d 1 -c 75 > docs/evidence/load/$(date +%F)_nvidia-smi-dmon-sustained.txt
-
-# Logs con job_id para separar tiempo de kernel, cola y resto del sistema
-docker compose logs --no-color ms-processing | grep -E "JOB_(SUBMITTED|COMPLETED|FAILED)"   > docs/evidence/load/$(date +%F)_ms-processing-jobs.log
+python load-tests/test_users.py create ~/k6_users.json
+bash load-tests/run_plan.sh ~/k6_users.json docs/evidence/load/$(date +%F)_plan
+python load-tests/test_users.py delete ~/k6_users.json
 ```
 
-Para demostrar el rechazo `429` hay que reducir la capacidad de la GPU (ver
-[load-tests/README.md](../../load-tests/README.md#forzar-el-rechazo-429)).
+El resultado de la última ejecución, con su interpretación, está en [load/2026-12-04_plan/README.md](load/2026-12-04_plan/README.md).
 
 ### Qué debe mostrar cada evidencia
 
-| Requisito | Evidencia | Dónde se ve |
+| Requisito del enunciado | Evidencia | Dónde se ve |
 |---|---|---|
-| Ejecución real en GPU, sin CPU fallback | `gpu-health.json`, `nvidia-smi` | `deviceName`, los 6 filtros `READY` |
-| 6 kernels propios correctos | `ms-gpu-pycuda_docker.txt` | Tests `*_matches_reference*` en OK dentro de la imagen CUDA |
-| Métricas reales por solicitud | `k6-*.txt` / `.json` | `gpu_kernel_ms`, `gpu_transfer_ms`, `gpu_queue_wait_ms` |
-| Cola acotada y rechazo controlado | `k6-burst-capacity1.txt` | `jobs_rejected_queue_full > 0`, `jobs_unexpected = 0` |
-| Correspondencia solicitud/usuario/resultado | `k6-smoke.txt` | Checks `GET job: …` y `GET job ajeno: 404` |
-| Cuellos de botella | `ms-processing-jobs.log`, `nvidia-smi-dmon-sustained.txt` | `gpu_kernel_ms` frente a `total_ms`; `sm %` |
-
-## Resultados (2026-12-04)
-
-Stack completo en Docker con el Gateway, Supabase en la nube y una RTX 3050 Laptop.
-Imagen de 1280×720 (JPEG de 70 KB) y capacidad GPU por defecto de 4 permisos + 16 en cola, salvo donde se indica.
-
-| Escenario | Trabajos | Resultado | Latencia de extremo a extremo |
-|---|---|---|---|
-| Smoke (6 filtros + validaciones) | 7 | 89/89 checks; job ajeno → 404 | mediana 1,95 s |
-| Ráfaga de 40 simultáneas | 40 | 40 `COMPLETED`, 0 inesperadas | mediana 4,5 s · p95 5,3 s |
-| Ráfaga de 40 con capacidad 1 + 0 | 40 | 12 `COMPLETED`, **28 × `429 GPU_QUEUE_FULL`** con `Retry-After`, 0 inesperadas | — |
-| Sostenida, 4 trabajos/s durante 60 s | 240 | 240 `COMPLETED`, 1680/1680 checks | mediana 1,94 s · p95 2,3 s |
-
-**Dónde se va el tiempo.** Medianas de 347 trabajos completados, tomadas de `ms-processing-jobs.log`:
-
-| Etapa | Mediana | % del total |
-|---|---|---|
-| `insert_ms`: crear `processing_requests` (PostgREST) | 210 ms | 10 % |
-| `upload+gpu_ms`: subir la original a Storage y llamar a la GPU | 472 ms | 23 % |
-| `result_ms`: descargar el PNG de la GPU y subirlo a Storage | 706 ms | 35 % |
-| `persist_ms`: guardar métricas y estado `COMPLETED` | 398 ms | 20 % |
-| `gpu_kernel_ms`: el kernel CUDA | **0,21 ms** | **0,01 %** |
-| **`total_ms`** | **2026 ms** | 100 % |
-
-- El cálculo en GPU es despreciable frente a la E/S con Supabase. La utilización
-  de los SM en la carga sostenida fue de ~1 % (`nvidia-smi dmon`).
-- Con la capacidad por defecto la cola nunca se llena (espera máxima en cola de
-  125 ms en la ráfaga): un permiso se ocupa solo durante el kernel y sus
-  transferencias (≈ 1–15 ms), y las subidas a Supabase escalonan la llegada de
-  las solicitudes. Por eso el `429` solo aparece con capacidad reducida o con
-  imágenes mucho más grandes.
-- **Hallazgo corregido:** la primera ráfaga recibió 15 respuestas `503` del Gateway.
-  Las causaba el bulkhead por defecto de Spring Cloud CircuitBreaker (25 llamadas),
-  que además abría el circuit breaker. Se desactivó (ver
-  [api-gateway.md](../architecture/api-gateway.md)) y se añadió una prueba de regresión.
+| Ejecución real en GPU, sin CPU fallback | `gpu/…_gpu-health.json`; `load/…_plan/run*/ms-gpu-pycuda.log` | `deviceName`, 6 filtros `READY`; `GPU_COMPLETED request_id=… kernel_ms=…` por solicitud |
+| 6 kernels propios correctos y efecto UPS | `tests/…_ms-gpu-pycuda_docker.txt`; `load/…_plan/funcional/` | Kernels contra NumPy, región y regla de mezcla UPS; los 6 filtros por la API (42/42) |
+| Entradas inválidas y recuperación | `load/…_plan/funcional/k6_stdout_funcional.txt` | 400 con código claro y luego una solicitud válida con resultado idéntico a la referencia |
+| Aislamiento entre usuarios | `load/…_plan/funcional/` y `analisis/jobs_run*.csv` | 8 solicitudes simultáneas de A y B; bajo carga, cada resultado tiene el SHA-256 de su usuario |
+| Métricas por solicitud persistidas y contrastadas | `analisis/resultados.md` (correlación) | Mismo `kernel_ms` en la API, el log GPU y `gpu_metrics`, unidos por `job_id` |
+| Carga (3 niveles), estrés y recuperación | `analisis/resultados.md`, `analisis/*.png` | Mediana, p95, exitosas/s, errores y rechazos por fase |
+| Cola acotada y rechazo controlado | `load/…_plan/rafaga_capacidad_1/` | `429 GPU_QUEUE_FULL` con `Retry-After`, sin resultados incorrectos |
+| Cuellos de botella | `analisis/desglose_por_etapa.png`, `run1_nvidia-smi-dmon.txt` | Kernel ≈ 0,2 ms frente a ≈ 4 s del total; SM ≈ 1 % |
 
 ## Índice de evidencias
 
@@ -138,9 +94,9 @@ Imagen de 1280×720 (JPEG de 70 KB) y capacidad GPU por defecto de 4 permisos + 
 | 2026-12-04 | JDK 27 | [tests/2026-12-04_api-gateway.txt](tests/2026-12-04_api-gateway.txt) | 15/15 OK |
 | 2026-12-04 | JDK 27 | [tests/2026-12-04_ms-social.txt](tests/2026-12-04_ms-social.txt) | 10/10 OK |
 | 2026-12-04 | JDK 27 | [tests/2026-12-04_ms-processing.txt](tests/2026-12-04_ms-processing.txt) | 8/8 OK |
-| 2026-12-04 | Stack completo + k6 | [load/2026-12-04_k6-smoke.txt](load/2026-12-04_k6-smoke.txt) | 89/89 checks |
-| 2026-12-04 | Stack completo + k6 | [load/2026-12-04_k6-burst.txt](load/2026-12-04_k6-burst.txt) | 40/40 completados |
-| 2026-12-04 | GPU con capacidad 1 + 0 | [load/2026-12-04_k6-burst-capacity1.txt](load/2026-12-04_k6-burst-capacity1.txt) | 12 completados · 28 × 429 |
-| 2026-12-04 | Stack completo + k6 | [load/2026-12-04_k6-sustained.txt](load/2026-12-04_k6-sustained.txt) | 240/240 completados, p95 2,3 s |
-| 2026-12-04 | Stack completo | [load/2026-12-04_ms-processing-jobs.log](load/2026-12-04_ms-processing-jobs.log), [load/2026-12-04_nvidia-smi-dmon-sustained.txt](load/2026-12-04_nvidia-smi-dmon-sustained.txt) | Desglose de tiempos; SM ≈ 1 % |
+| 2026-12-04 | Stack completo + k6 (validación funcional) | [load/2026-12-04_plan/funcional/](load/2026-12-04_plan/funcional/k6_stdout_funcional.txt) | 42/42 checks: 6 filtros, inválidos, recuperación, historial, aislamiento |
+| 2026-12-04 | Stack completo + k6 (corrida 1) | [load/2026-12-04_plan/run1/](load/2026-12-04_plan/run1/) | 3 niveles + estrés hasta 32 VU + recuperación; límite observado con 32 VU (5,2 % de fallos en Storage) |
+| 2026-12-04 | Stack completo + k6 (corrida 2) | [load/2026-12-04_plan/run2/](load/2026-12-04_plan/run2/) | Repetición de los 3 niveles: consistente con la corrida 1 |
+| 2026-12-04 | GPU con capacidad 1 + 0 | [load/2026-12-04_plan/rafaga_capacidad_1/](load/2026-12-04_plan/rafaga_capacidad_1/k6_stdout_rafaga.txt) | 8 completadas · 32 × 429 · 0 incorrectas |
+| 2026-12-04 | Análisis | [load/2026-12-04_plan/README.md](load/2026-12-04_plan/README.md), [resultados.md](load/2026-12-04_plan/analisis/resultados.md) | 1 279 procesamientos verificados; kernel < 0,01 % del tiempo completo |
 | _pendiente_ | App móvil | `screenshots/` | Capturas de la app y de `nvidia-smi` |

@@ -1,0 +1,46 @@
+time="2026-12-04T10:40:19-05:00" level=warning msg="Request Failed" error="Get \"https://rjjqiwknzuxpajlwiehl.supabase.co/storage/v1/object/public/upsglam-images/a9aa8118-074f-4049-a407-5099342b005b/processed/995b0f56-b11c-430c-83c2-bb52f135efc9.png\": read tcp 192.168.3.32:62058->104.18.38.10:443: wsarecv: A connection attempt failed because the connected party did not properly respond after a period of time, or established connection failed because connected host has failed to respond."
+time="2026-12-04T10:40:19-05:00" level=warning msg="Request Failed" error="Get \"https://rjjqiwknzuxpajlwiehl.supabase.co/storage/v1/object/public/upsglam-images/a9aa8118-074f-4049-a407-5099342b005b/processed/7300e144-e9f1-4e0c-8719-e109242d8258.png\": read tcp 192.168.3.32:51189->104.18.38.10:443: wsarecv: A connection attempt failed because the connected party did not properly respond after a period of time, or established connection failed because connected host has failed to respond."
+time="2026-12-04T10:40:19-05:00" level=warning msg="Request Failed" error="read tcp 192.168.3.32:62057->104.18.38.10:443: wsarecv: A connection attempt failed because the connected party did not properly respond after a period of time, or established connection failed because connected host has failed to respond."
+time="2026-12-04T10:40:19-05:00" level=warning msg="Request Failed" error="Get \"https://rjjqiwknzuxpajlwiehl.supabase.co/storage/v1/object/public/upsglam-images/a9aa8118-074f-4049-a407-5099342b005b/processed/9760c2d6-58ab-4641-b89e-d7c0b9a66a0a.png\": read tcp 192.168.3.32:51182->104.18.38.10:443: wsarecv: A connection attempt failed because the connected party did not properly respond after a period of time, or established connection failed because connected host has failed to respond."
+time="2026-12-04T10:40:20-05:00" level=warning msg="Request Failed" error="read tcp 192.168.3.32:52399->172.64.149.246:443: wsarecv: A connection attempt failed because the connected party did not properly respond after a period of time, or established connection failed because connected host has failed to respond."
+time="2026-12-04T10:40:20-05:00" level=warning msg="Request Failed" error="read tcp 192.168.3.32:51180->172.64.149.246:443: wsarecv: A connection attempt failed because the connected party did not properly respond after a period of time, or established connection failed because connected host has failed to respond."
+time="2026-12-04T10:40:23-05:00" level=warning msg="Request Failed" error="read tcp 192.168.3.32:51179->104.18.38.10:443: wsarecv: A connection attempt failed because the connected party did not properly respond after a period of time, or established connection failed because connected host has failed to respond."
+time="2026-12-04T10:40:25-05:00" level=warning msg="Request Failed" error="read tcp 192.168.3.32:51185->104.18.38.10:443: wsarecv: A connection attempt failed because the connected party did not properly respond after a period of time, or established connection failed because connected host has failed to respond."
+     data_received..................: 828 MB 1.7 MB/s
+     data_sent......................: 93 MB  194 kB/s
+     gpu_kernel_ms..................: avg=222.05µs min=178.2µs  med=201.5µs  p(90)=269.06µs p(95)=327.82µs max=1.09ms   count=1054
+     gpu_queue_wait_ms..............: avg=5µs      min=0s       med=0s       p(90)=0s       p(95)=0s       max=5.27ms   count=1054
+     http_req_blocked...............: avg=1.04ms   min=0s       med=0s       p(90)=0s       p(95)=0s       max=156.33ms count=2140
+     http_req_connecting............: avg=464.46µs min=0s       med=0s       p(90)=0s       p(95)=0s       max=93.99ms  count=2140
+     http_req_duration..............: avg=2.19s    min=11.49ms  med=2.12s    p(90)=2.72s    p(95)=2.93s    max=26.97s   count=2140
+       { expected_response:true }...: avg=2.11s    min=11.49ms  med=2.12s    p(90)=2.71s    p(95)=2.9s     max=17.47s   count=2131
+     http_req_failed................: 0.42%  ✓ 9        ✗ 2131
+     http_req_receiving.............: avg=381.08ms min=0s       med=720.05µs p(90)=922.49ms p(95)=1.02s    max=25.52s   count=2140
+     http_req_sending...............: avg=201.16µs min=0s       med=0s       p(90)=540.9µs  p(95)=554.64µs max=9.04ms   count=2140
+     http_req_tls_handshaking.......: avg=526.95µs min=0s       med=0s       p(90)=0s       p(95)=0s       max=51.74ms  count=2140
+     http_req_waiting...............: avg=1.81s    min=10.49ms  med=1.84s    p(90)=2.54s    p(95)=2.76s    max=22.37s   count=2140
+     http_reqs......................: 2140   4.457986/s
+     iteration_duration.............: avg=4.39s    min=2.63s    med=4.21s    p(90)=5.16s    p(95)=5.48s    max=28.86s   count=1063
+     iterations.....................: 1063   2.214411/s
+     processing_fail_rate...........: 0.84%  ✓ 9        ✗ 1054
+     ✓ { phase:estres }.............: 1.07%  ✓ 9        ✗ 831 
+     processing_failed..............: 9      0.018749/s
+     processing_full_ms.............: avg=4.22s    min=2.63s    med=4.19s    p(90)=5.1s     p(95)=5.43s    max=8.15s    count=1054
+     ✓ { phase:calentamiento }......: avg=4.42s    min=3.8s     med=4.41s    p(90)=5.12s    p(95)=5.3s     max=5.44s    count=14  
+     ✓ { phase:carga_1 }............: avg=4.83s    min=3.41s    med=4.78s    p(90)=5.91s    p(95)=6.12s    max=6.17s    count=25  
+     ✓ { phase:carga_2 }............: avg=4.15s    min=2.76s    med=4.16s    p(90)=5s       p(95)=5.49s    max=5.96s    count=60  
+     ✓ { phase:carga_3 }............: avg=4.03s    min=2.63s    med=4.06s    p(90)=4.72s    p(95)=4.95s    max=5.47s    count=124 
+     ✓ { phase:estres }.............: avg=4.23s    min=2.66s    med=4.22s    p(90)=5.11s    p(95)=5.42s    max=8.15s    count=831 
+     processing_ok..................: 1054   2.195662/s
+     ✓ { phase:calentamiento }......: 14     0.029164/s
+     ✓ { phase:carga_1 }............: 25     0.052079/s
+     ✓ { phase:carga_2 }............: 60     0.12499/s
+     ✓ { phase:carga_3 }............: 124    0.258313/s
+     ✓ { phase:estres }.............: 831    1.731115/s
+     processing_post_ms.............: avg=2.25s    min=1.7s     med=2.16s    p(90)=2.74s    p(95)=3s       max=5.61s    count=1054
+     processing_reject_rate.........: 0.00%  ✓ 0        ✗ 1063
+     ✓ { phase:estres }.............: 0.00%  ✓ 0        ✗ 840 
+     result_download_ms.............: avg=1.96s    min=692.39ms med=1.97s    p(90)=2.68s    p(95)=2.81s    max=5.3s     count=1054
+   ✗ result_valid...................: 99.24% ✓ 1054     ✗ 8   
+     vus............................: 20     min=0      max=32
+     vus_max........................: 32     min=32     max=32time="2026-12-04T10:40:29-05:00" level=error msg="thresholds on metrics 'result_valid' have been crossed"

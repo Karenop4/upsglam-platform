@@ -1,0 +1,1 @@
+capacidad: {'maxConcurrentTasks': 1, 'maxQueueSize': 0, 'queueTimeoutSeconds': 15, 'active': 0, 'queued': 0, 'completedTotal': 0, 'rejectedTotal': 0, 'timedOutTotal': 0}

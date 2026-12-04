@@ -1,113 +1,109 @@
-# Pruebas de carga y concurrencia GPU (k6)
+# Plan automatizado de validación, carga, estrés y recuperación (k6)
 
-[`gpu_concurrency_test.js`](gpu_concurrency_test.js) envía imágenes reales a
-`POST /api/v1/processing/jobs` a través del API Gateway. Recorre todo el flujo:
-Gateway → ms-processing → Supabase (Storage y PostgREST) → ms-gpu-pycuda (CUDA).
+El plan usa **la misma API que la app móvil**: pasa por el API Gateway con usuarios reales de Supabase Auth y genera solicitudes reales de procesamiento con PyCUDA.
+Mide el **procesamiento completo**: `POST /api/v1/processing/jobs` + la **descarga de la imagen final** desde Supabase Storage.
+El POST es síncrono, así que responde cuando la imagen ya está procesada, guardada y persistida.
+En cada solicitud se verifica automáticamente la correspondencia solicitud / usuario / resultado.
 
-## Escenarios
+| Archivo | Qué es |
+|---|---|
+| [`gpu_concurrency_test.js`](gpu_concurrency_test.js) | Script k6: escenarios, verificaciones, condiciones de finalización y registro por solicitud. |
+| [`run_plan.sh`](run_plan.sh) | Ejecuta todo el plan en orden y guarda las evidencias. |
+| [`analyze_results.py`](analyze_results.py) | Une k6, logs y base de datos; genera tablas CSV/Markdown y gráficas. |
+| [`test_users.py`](test_users.py) | Crea, exporta y elimina los 2 usuarios de prueba y sus datos en Supabase. |
+| [`fixtures/`](fixtures/) | Datos de prueba: imágenes A y B de 1280×720, un archivo no válido y una imagen de 4097×8. |
 
-| `SCENARIO` | Qué hace | Qué demuestra |
+## Escenario representativo
+
+| Parámetro | Valor | Justificación |
 |---|---|---|
-| `smoke` | 1 VU procesa los 6 filtros, uno con parámetros explícitos. Luego consulta cada job con `GET /jobs/{id}` y prueba un 400, un filtro desconocido y una llamada sin token. | Los 6 kernels responden con métricas GPU reales. Cada respuesta corresponde a su usuario y filtro. Otro usuario recibe 404. |
-| `burst` | `BURST_VUS` solicitudes simultáneas (por defecto el doble de `GPU_CAPACITY` = 40). | Que una ráfaga no produce 5xx: lo que la GPU no puede encolar recibe **429 `GPU_QUEUE_FULL`** con `Retry-After`, sin métricas inventadas. Con la capacidad por defecto no llega a haber 429 (ver [Forzar el rechazo 429](#forzar-el-rechazo-429)). |
-| `sustained` | `SUSTAINED_RATE` jobs/s (por defecto 4) durante `SUSTAINED_DURATION` (60 s). | Latencias p95 y reparto entre tiempo de kernel, espera en cola y el resto del sistema. |
-| `all` (por defecto) | Los tres en secuencia: smoke en 0 s, burst en 1 min, sustained en 2 min. | |
+| Filtro | `UPS_IDENTITY`, parámetros por defecto (`kernelSize` 10, `intensity` 0.85) | Es el efecto institucional obligatorio y el más completo: semitono, composición y lectura del logo en la GPU. |
+| Imagen | JPEG de 1280×720 (`sample_a` ≈ 70 KB para el usuario A, `sample_b` ≈ 94 KB para el B) | 1280×720 es lo que produce la cámara de la app (`ResolutionPreset.high`). Son imágenes distintas por usuario para comprobar el aislamiento. |
+| Resultado | PNG de 1280×720 (≈ 750 KB) | El resultado se descarga y se compara por SHA-256 con la referencia. |
+| Usuarios | 2 cuentas de Supabase: los VU impares usan la A y los pares la B | Cada respuesta debe tener el `userId` y la imagen de su usuario. |
 
-La imagen por defecto es [`fixtures/sample_1280x720.jpg`](fixtures/sample_1280x720.jpg), una imagen sintética de 70 KB.
-Para usar otra, pase `-e IMAGE_PATH=...` (JPEG o PNG, máx. 10 MB).
+Los 6 filtros y el efecto UPS se verifican aparte, en la validación funcional. El plan de carga no se repite para cada filtro, tal como permite el enunciado.
 
-## Requisitos
+## Fases
 
-1. Stack levantado: `docker compose up -d --build`, con todos los servicios `healthy`.
-2. [k6](https://grafana.com/docs/k6/latest/set-up/install-k6/) instalado. En Windows: `winget install k6 --source winget`.
-3. Un usuario de prueba en Supabase Auth. Opcionalmente, un segundo usuario para la prueba de aislamiento.
+| Fase | Ejecutor k6 | Usuarios simultáneos | Duración | Para qué |
+|---|---|---|---|---|
+| `funcional` | 1 VU | 1 (más 8 simultáneas en la prueba de aislamiento) | ~1 min | Validación funcional; genera la **referencia** |
+| `calentamiento` | constant-vus | 2 | 30 s | Calentar JVM, conexiones y caché CUDA. **Se excluye de las mediciones** |
+| `carga_1` | constant-vus | 2 | 60 s | Nivel 1 de carga |
+| `carga_2` | constant-vus | 4 | 60 s | Nivel 2 |
+| `carga_3` | constant-vus | 8 | 60 s | Nivel 3 |
+| `estres` | ramping-vus | 8 → 12 → 16 → 24 → 32 | rampas de 15 s + mesetas de 30 s | Subir hasta la degradación o el límite |
+| `recuperacion` | constant-vus | 2 | 60 s, tras 15 s sin carga | Comparar con `carga_1` |
+
+Es un modelo cerrado: cada usuario envía la siguiente solicitud apenas termina la anterior, sin pausa. Entre fases hay 10 s sin carga para no mezclar las iteraciones en curso.
+
+**Condiciones de finalización del estrés** (definidas antes de ejecutar). k6 detiene el incremento cuando se cumple cualquiera de ellas:
+- p95 del procesamiento completo > 30 s.
+- Más del 5 % de fallos (errores o timeouts; un `429` es un rechazo controlado, no un fallo).
+- Más del 50 % de rechazos `429`.
+- Alcanzar **32 usuarios simultáneos**: es el límite fijado para este entorno, porque el generador corre en el mismo equipo que el servidor y Supabase Free tiene cuota de Storage y transferencia.
+
+**Corrida 2:** se repiten el calentamiento y los 3 niveles de carga para comprobar la consistencia.
+
+## Qué se verifica en cada solicitud
+
+1. HTTP 200 con `status = COMPLETED`, el `userId` del token y el filtro pedido.
+2. La imagen final se descarga, es PNG y mide 1280×720.
+3. Su **SHA-256 es igual al de la referencia** validada sin carga para la imagen de ese usuario. Así se detecta cualquier resultado cruzado entre usuarios o corrupto.
+4. Las métricas GPU de la respuesta se guardan por `jobId` para correlacionarlas después.
+
+Un resultado que no pasa la verificación cuenta como **fallo**, nunca como éxito, y el umbral `result_valid` exige el 100 %.
+Las estadísticas de tiempo (mediana y p95) se calculan **solo con procesamientos exitosos y verificados**. Los `429` (rechazos) y los fallos se reportan por separado.
 
 ## Ejecución
 
-Desde la carpeta `load-tests/`:
+Requisitos: el stack levantado (`docker compose up -d --build`), [k6](https://grafana.com/docs/k6/latest/set-up/install-k6/) y Python con `matplotlib`. Desde la raíz del repo:
 
 ```bash
-cd load-tests
+# 1. Usuarios de prueba (las contraseñas quedan en un archivo FUERA del repositorio)
+python load-tests/test_users.py create ~/k6_users.json
 
-# Opción A: iniciar sesión en setup() con email/contraseña
-k6 run \
-  -e SUPABASE_URL="$SUPABASE_URL" -e SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
-  -e TEST_EMAIL=tester@ups.edu.ec -e TEST_PASSWORD='***' \
-  -e TEST_EMAIL_B=tester2@ups.edu.ec -e TEST_PASSWORD_B='***' \
-  gpu_concurrency_test.js
+# 2. Plan completo (~20 min): funcional, corrida 1, recuperación, corrida 2 y análisis
+bash load-tests/run_plan.sh ~/k6_users.json docs/evidence/load/$(date +%F)_plan
 
-# Opción B: usar un access token ya emitido (expira en ~1 h)
-k6 run -e TOKEN="eyJ..." -e SCENARIO=burst gpu_concurrency_test.js
+# 3. Al terminar, eliminar usuarios, historial, métricas e imágenes de prueba
+python load-tests/test_users.py delete ~/k6_users.json
 ```
 
-En PowerShell, cargue antes las variables de `.env` o escríbalas a mano en cada `-e`.
-
-### Variables
-
-| Variable | Default | Uso |
-|---|---|---|
-| `API_BASE_URL` | `http://localhost:8080/api/v1` | URL del Gateway. |
-| `SCENARIO` | `all` | `smoke`, `burst`, `sustained` o `all`. |
-| `TOKEN` / `TOKEN_B` | — | Access tokens de Supabase (usuario A y B). |
-| `TEST_EMAIL`, `TEST_PASSWORD` (`_B`) | — | Alternativa a `TOKEN`: requiere `SUPABASE_URL` y `SUPABASE_ANON_KEY`. |
-| `GPU_CAPACITY` | `20` | `GPU_MAX_CONCURRENT_TASKS + GPU_QUEUE_MAX_SIZE`. Cámbielo si cambia esos valores en `.env`. |
-| `BURST_VUS` | `2 × GPU_CAPACITY` | Solicitudes simultáneas del burst. |
-| `SUSTAINED_RATE`, `SUSTAINED_DURATION` | `4`, `60s` | Llegadas por segundo y duración del escenario sostenido. |
-| `FILTER` | rota los 6 | Fija un único filtro para burst y sustained. |
-| `IMAGE_PATH` | `./fixtures/sample_1280x720.jpg` | Imagen a enviar. |
-| `SUMMARY_PATH` | `results/summary.json` | Resumen JSON completo para las evidencias. |
-
-## Métricas y umbrales
-
-| Métrica | Significado |
-|---|---|
-| `jobs_completed` | Respuestas 200 `COMPLETED`, etiquetadas por filtro. |
-| `jobs_rejected_queue_full` | 429 `GPU_QUEUE_FULL` (rechazo controlado). |
-| `jobs_queue_timeout` | 503 `GPU_QUEUE_TIMEOUT`: esperó más de `GPU_TASK_TIMEOUT_SECONDS` en cola. |
-| `jobs_unexpected` | Cualquier otra respuesta. **Umbral: 0.** |
-| `job_contract_ok` | Fracción de respuestas 200/429 que cumplen el contrato. **Umbral: 100 %.** |
-| `gpu_kernel_ms`, `gpu_queue_wait_ms`, `gpu_transfer_ms` | Tiempos que reporta la GPU (eventos CUDA y `ConcurrencyManager`). |
-| `job_total_ms` | Tiempo de extremo a extremo medido por ms-processing. |
-
-Umbrales adicionales: todos los checks del smoke deben pasar, y el p95 de las respuestas 200 del escenario sostenido debe quedar por debajo de 15 s.
-Un 429 cuenta como respuesta esperada, no como `http_req_failed`.
-
-### Qué esperar en el burst
-
-Con los valores por defecto (4 permisos + 16 en cola), una ráfaga de 40 se completa
-entera: en la medición del 2026-12-04 hubo 40/40 `COMPLETED` y la espera máxima en cola fue de 125 ms.
-Un permiso se ocupa solo durante el kernel y sus transferencias (≈ 1–15 ms con
-1280×720). Además, las subidas a Supabase en ms-processing escalonan la llegada de
-las solicitudes a la GPU, así que la cola no llega a llenarse. El cuello de botella
-es la E/S con Supabase, no la GPU (ver [docs/evidence/README.md](../docs/evidence/README.md#resultados-2026-12-04)).
+Entre corridas, `run_plan.sh` exporta las métricas de la base y luego borra las imágenes de prueba de Storage, para no agotar la cuota de Supabase Free.
+También se puede ejecutar una sola fase: `k6 run -e SCENARIO=funcional|plan|recuperacion|carga|rafaga -e TOKEN=... -e TOKEN_B=... load-tests/gpu_concurrency_test.js`. Si se pasa `-e REFERENCE_FILE=...`, use una ruta **absoluta**: k6 resuelve `open()` respecto al script.
 
 ### Forzar el rechazo 429
 
-Para demostrar la cola acotada, reinicie solo el servicio GPU con capacidad mínima.
-Las variables de shell tienen prioridad sobre `.env`, así que no hace falta editarlo:
+Con la capacidad por defecto (4 permisos + 16 en cola) la cola no se llena, porque un permiso solo se ocupa durante el kernel y las transferencias (≈ 1 ms).
+Para demostrar el rechazo controlado, reinicie solo el servicio GPU con capacidad mínima:
 
 ```bash
 GPU_MAX_CONCURRENT_TASKS=1 GPU_QUEUE_MAX_SIZE=0 docker compose up -d --no-deps ms-gpu-pycuda
-k6 run -e SCENARIO=burst -e GPU_CAPACITY=1 -e BURST_VUS=40 -e TOKEN=... gpu_concurrency_test.js
+k6 run -e SCENARIO=rafaga -e BURST_VUS=40 -e TOKEN=... -e TOKEN_B=... load-tests/gpu_concurrency_test.js
 docker compose up -d --no-deps --force-recreate ms-gpu-pycuda   # restaurar 4 + 16
 ```
 
-Resultado esperado: una parte `COMPLETED` y el resto `429 GPU_QUEUE_FULL` con
-`Retry-After`, `jobs_unexpected = 0`. En la medición: 12 completados y 28 rechazados.
+## Evidencias que genera
 
-> Antes de este hallazgo, la ráfaga recibía `503` del Gateway: el bulkhead por
-> defecto de Spring Cloud CircuitBreaker (25 llamadas) rechazaba el exceso y abría
-> el circuit breaker. Ahora está desactivado (ver [api-gateway.md](../docs/architecture/api-gateway.md)).
-
-## Correlación con los logs
-
-Cada job tiene un `jobId`, que es el mismo `X-Request-Id` que aparece en ms-gpu-pycuda:
-
-```bash
-docker compose logs ms-processing | grep -E "JOB_(COMPLETED|FAILED)"
-docker compose logs ms-gpu-pycuda | grep <jobId>
+```
+<salida>/
+├── entorno.txt                     hardware, SO, versiones, ubicación del generador
+├── referencia.json                 SHA-256 de los resultados validados (A y B)
+├── funcional/                      resumen k6 + registro FUNCREC por filtro + logs
+├── run1/  run2/
+│   ├── summary_<escenario>.json    resumen k6 exportado (sin tokens)
+│   ├── k6_console_<escenario>.log  una línea JOBREC por solicitud
+│   ├── ms-processing-jobs.log      JOB_SUBMITTED / COMPLETED / FAILED por job_id
+│   ├── ms-gpu-pycuda.log           GPU_COMPLETED por request_id (= job_id)
+│   └── db_processing_requests.csv  historial y gpu_metrics persistidos en Supabase
+├── run1_nvidia-smi-dmon.txt        utilización de la GPU durante la corrida 1
+└── analisis/
+    ├── resultados.md               tablas por fase, estrés por nivel, correlación, consistencia, recuperación
+    ├── resumen_fases_run*.csv  estres_por_nivel_run1.csv  jobs_run*.csv
+    └── *.png                       gráficas
 ```
 
-Ver [docs/architecture/ms-processing.md](../docs/architecture/ms-processing.md#observabilidad-para-las-pruebas-de-carga)
-y [docs/architecture/concurrency-policy.md](../docs/architecture/concurrency-policy.md).
-Para guardar los resultados como evidencia de la defensa, siga [docs/evidence/README.md](../docs/evidence/README.md).
+La **correlación** une cada solicitud por su `job_id` en 4 fuentes: la respuesta de la API, el log de `ms-processing`, el log de `ms-gpu-pycuda` y la fila persistida en `gpu_metrics`.
+Con eso compara el `kernel_ms` de las cuatro y separa el tiempo de cálculo de las esperas y del resto del sistema.

@@ -1,0 +1,27 @@
+     data_received..................: 24 MB   272 kB/s
+     data_sent......................: 2.7 MB  30 kB/s
+     gpu_kernel_ms..................: avg=209.92µs min=191.5µs  med=199.3µs p(90)=235.9µs  p(95)=240.96µs max=296.39µs count=27
+     gpu_queue_wait_ms..............: avg=0s       min=0s       med=0s      p(90)=0s       p(95)=0s       max=0s       count=27
+     http_req_blocked...............: avg=3.29ms   min=0s       med=0s      p(90)=0s       p(95)=970.61µs max=74.57ms  count=65
+     http_req_connecting............: avg=1.39ms   min=0s       med=0s      p(90)=0s       p(95)=549.5µs  max=39.85ms  count=65
+     http_req_duration..............: avg=2.34s    min=13.37ms  med=2.35s   p(90)=3.2s     p(95)=3.38s    max=4.19s    count=65
+       { expected_response:true }...: avg=2.34s    min=13.37ms  med=2.35s   p(90)=3.2s     p(95)=3.38s    max=4.19s    count=65
+     http_req_failed................: 0.00%   ✓ 0        ✗ 65 
+     http_req_receiving.............: avg=352.03ms min=0s       med=548.2µs p(90)=945.76ms p(95)=970.39ms max=1.51s    count=65
+     http_req_sending...............: avg=227.76µs min=0s       med=0s      p(90)=544.56µs p(95)=555.52µs max=1.06ms   count=65
+     http_req_tls_handshaking.......: avg=1.86ms   min=0s       med=0s      p(90)=0s       p(95)=0s       max=48.73ms  count=65
+     http_req_waiting...............: avg=1.99s    min=12.83ms  med=1.93s   p(90)=3.2s     p(95)=3.38s    max=4.19s    count=65
+     http_reqs......................: 65      0.728634/s
+     iteration_duration.............: avg=4.71s    min=3.28s    med=4.72s   p(90)=5.38s    p(95)=5.78s    max=6.63s    count=27
+     iterations.....................: 27      0.302663/s
+     processing_fail_rate...........: 0.00%   ✓ 0        ✗ 27 
+     processing_full_ms.............: avg=4.7s     min=3.28s    med=4.66s   p(90)=5.38s    p(95)=5.78s    max=6.63s    count=27
+     ✓ { phase:recuperacion }.......: avg=4.7s     min=3.28s    med=4.66s   p(90)=5.38s    p(95)=5.78s    max=6.63s    count=27
+     processing_ok..................: 27      0.302663/s
+     ✓ { phase:recuperacion }.......: 27      0.302663/s
+     processing_post_ms.............: avg=2.59s    min=1.84s    med=2.44s   p(90)=3.21s    p(95)=3.35s    max=4.19s    count=27
+     processing_reject_rate.........: 0.00%   ✓ 0        ✗ 27 
+     result_download_ms.............: avg=2.11s    min=995.71ms med=2.18s   p(90)=2.71s    p(95)=2.81s    max=3.18s    count=27
+   ✓ result_valid...................: 100.00% ✓ 27       ✗ 0  
+     vus............................: 1       min=0      max=2
+     vus_max........................: 2       min=2      max=2

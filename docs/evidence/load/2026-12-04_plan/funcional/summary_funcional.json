@@ -1,0 +1,620 @@
+{
+  "state": {
+    "isStdOutTTY": false,
+    "isStdErrTTY": false,
+    "testRunDurationMs": 76874.1389
+  },
+  "metrics": {
+    "http_req_failed": {
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "rate": 0,
+        "passes": 0,
+        "fails": 52
+      }
+    },
+    "vus": {
+      "type": "gauge",
+      "contains": "default",
+      "values": {
+        "value": 1,
+        "min": 0,
+        "max": 1
+      }
+    },
+    "data_received": {
+      "type": "counter",
+      "contains": "data",
+      "values": {
+        "count": 15064371,
+        "rate": 195961.4925846018
+      }
+    },
+    "http_req_tls_handshaking": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "avg": 2.1476384615384614,
+        "min": 0,
+        "med": 0,
+        "p(90)": 0,
+        "p(95)": 0,
+        "max": 73.5584,
+        "count": 52
+      }
+    },
+    "iterations": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 1,
+        "rate": 0.013008275790911005
+      }
+    },
+    "data_sent": {
+      "type": "counter",
+      "contains": "data",
+      "values": {
+        "count": 1919821,
+        "rate": 24973.561037182557
+      }
+    },
+    "http_req_blocked": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "count": 52,
+        "avg": 3.4451634615384625,
+        "min": 0,
+        "med": 0,
+        "p(90)": 0.5439,
+        "p(95)": 0.5439,
+        "max": 112.2953
+      }
+    },
+    "vus_max": {
+      "type": "gauge",
+      "contains": "default",
+      "values": {
+        "min": 1,
+        "max": 1,
+        "value": 1
+      }
+    },
+    "iteration_duration": {
+      "values": {
+        "max": 55203.5173,
+        "count": 1,
+        "avg": 55203.5173,
+        "min": 55203.5173,
+        "med": 55203.5173,
+        "p(90)": 55203.5173,
+        "p(95)": 55203.5173
+      },
+      "type": "trend",
+      "contains": "time"
+    },
+    "http_req_duration{expected_response:true}": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "p(90)": 3145.1708599999997,
+        "p(95)": 3251.78647,
+        "max": 3836.871,
+        "count": 52,
+        "avg": 1783.4761519230774,
+        "min": 3.0612,
+        "med": 1890.84655
+      }
+    },
+    "http_req_receiving": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "p(90)": 919.3471099999999,
+        "p(95)": 941.1213449999999,
+        "max": 1055.2585,
+        "count": 52,
+        "avg": 246.15473269230765,
+        "min": 0,
+        "med": 0.54315
+      }
+    },
+    "result_valid": {
+      "values": {
+        "rate": 1,
+        "passes": 8,
+        "fails": 0
+      },
+      "thresholds": {
+        "rate==1": {
+          "ok": true
+        }
+      },
+      "type": "rate",
+      "contains": "default"
+    },
+    "checks": {
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "fails": 0,
+        "rate": 1,
+        "passes": 42
+      },
+      "thresholds": {
+        "rate==1": {
+          "ok": true
+        }
+      }
+    },
+    "http_req_connecting": {
+      "contains": "time",
+      "values": {
+        "min": 0,
+        "med": 0,
+        "p(90)": 0.5439,
+        "p(95)": 0.5439,
+        "max": 38.2196,
+        "count": 52,
+        "avg": 1.277636538461538
+      },
+      "type": "trend"
+    },
+    "http_req_sending": {
+      "values": {
+        "count": 52,
+        "avg": 0.1530692307692308,
+        "min": 0,
+        "med": 0,
+        "p(90)": 0.6083,
+        "p(95)": 0.6146,
+        "max": 0.6539
+      },
+      "type": "trend",
+      "contains": "time"
+    },
+    "http_req_waiting": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "med": 1422.98475,
+        "p(90)": 3138.6598,
+        "p(95)": 3251.78647,
+        "max": 3836.871,
+        "count": 52,
+        "avg": 1537.1683499999995,
+        "min": 3.0612
+      }
+    },
+    "group_duration": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "avg": 9200.586216666667,
+        "min": 833.807,
+        "med": 3558.85085,
+        "p(90)": 23026.6947,
+        "p(95)": 24671.22275,
+        "max": 26315.7508,
+        "count": 6
+      }
+    },
+    "http_reqs": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "rate": 0.6764303411273722,
+        "count": 52
+      }
+    },
+    "http_req_duration": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "p(95)": 3251.78647,
+        "max": 3836.871,
+        "count": 52,
+        "avg": 1783.4761519230774,
+        "min": 3.0612,
+        "med": 1890.84655,
+        "p(90)": 3145.1708599999997
+      }
+    }
+  },
+  "setup_data": {
+    "users": {
+      "A": "fcde6f22-8a4b-4765-aef1-d028b13ec8f6",
+      "B": "a9aa8118-074f-4049-a407-5099342b005b"
+    },
+    "reference": {
+      "A": {
+        "filter": "UPS_IDENTITY",
+        "height": 720,
+        "image": "sample_a_1280x720.jpg",
+        "sha256": "b3c46cccf7566376b8793eea7917b29250affef162efede3fe89602b159f2be4",
+        "width": 1280
+      },
+      "B": {
+        "filter": "UPS_IDENTITY",
+        "height": 720,
+        "image": "sample_b_1280x720.jpg",
+        "sha256": "b28bdeb2e8bf0ed0d9a2cc4f70d38d122a2ad7c9ac346258c03c49f64f39922f",
+        "width": 1280
+      }
+    },
+    "scenario": "funcional",
+    "representative": {
+      "resolution": "1280x720",
+      "filter": "UPS_IDENTITY",
+      "images": [
+        "sample_a_1280x720.jpg",
+        "sample_b_1280x720.jpg"
+      ]
+    }
+  },
+  "root_group": {
+    "path": "",
+    "id": "d41d8cd98f00b204e9800998ecf8427e",
+    "groups": [
+      {
+        "name": "1. Los 6 filtros (imagen A, parámetros por defecto)",
+        "path": "::1. Los 6 filtros (imagen A, parámetros por defecto)",
+        "id": "3a8e1b6115374f4541078ac04c9569b0",
+        "groups": [],
+        "checks": [
+          {
+            "path": "::1. Los 6 filtros (imagen A, parámetros por defecto)::MEDIA: COMPLETED",
+            "id": "648a5bb47f5bbe0d6699a4c6229b4ea2",
+            "passes": 1,
+            "fails": 0,
+            "name": "MEDIA: COMPLETED"
+          },
+          {
+            "name": "MEDIA: userId y filterCode correctos",
+            "path": "::1. Los 6 filtros (imagen A, parámetros por defecto)::MEDIA: userId y filterCode correctos",
+            "id": "de7b36e1ab7b44cbacd0a99ed13490fa",
+            "passes": 1,
+            "fails": 0
+          },
+          {
+            "passes": 1,
+            "fails": 0,
+            "name": "MEDIA: métricas GPU (bloque, grid, hilos, tiempo)",
+            "path": "::1. Los 6 filtros (imagen A, parámetros por defecto)::MEDIA: métricas GPU (bloque, grid, hilos, tiempo)",
+            "id": "01569652d48f7d39d08c89b9133bc305"
+          },
+          {
+            "name": "MEDIA: imagen final PNG 1280x720 descargable",
+            "path": "::1. Los 6 filtros (imagen A, parámetros por defecto)::MEDIA: imagen final PNG 1280x720 descargable",
+            "id": "9d938b3343fabf5433a83f7ee7f05e14",
+            "passes": 1,
+            "fails": 0
+          },
+          {
+            "id": "9ab6e0348f669f7cff0dfe3eb0a88c6c",
+            "passes": 1,
+            "fails": 0,
+            "name": "NITIDEZ: COMPLETED",
+            "path": "::1. Los 6 filtros (imagen A, parámetros por defecto)::NITIDEZ: COMPLETED"
+          },
+          {
+            "fails": 0,
+            "name": "NITIDEZ: userId y filterCode correctos",
+            "path": "::1. Los 6 filtros (imagen A, parámetros por defecto)::NITIDEZ: userId y filterCode correctos",
+            "id": "9f03385add42814e3fe9833ffdcaadb9",
+            "passes": 1
+          },
+          {
+            "name": "NITIDEZ: métricas GPU (bloque, grid, hilos, tiempo)",
+            "path": "::1. Los 6 filtros (imagen A, parámetros por defecto)::NITIDEZ: métricas GPU (bloque, grid, hilos, tiempo)",
+            "id": "99a85f948f8be81f63a6cda1a400101b",
+            "passes": 1,
+            "fails": 0
+          },
+          {
+            "name": "NITIDEZ: imagen final PNG 1280x720 descargable",
+            "path": "::1. Los 6 filtros (imagen A, parámetros por defecto)::NITIDEZ: imagen final PNG 1280x720 descargable",
+            "id": "9b00849d4d322365389e4d6571ab269a",
+            "passes": 1,
+            "fails": 0
+          },
+          {
+            "name": "LAPLACIANO: COMPLETED",
+            "path": "::1. Los 6 filtros (imagen A, parámetros por defecto)::LAPLACIANO: COMPLETED",
+            "id": "65d98e2b31d8f003bae33ea86fcad559",
+            "passes": 1,
+            "fails": 0
+          },
+          {
+            "name": "LAPLACIANO: userId y filterCode correctos",
+            "path": "::1. Los 6 filtros (imagen A, parámetros por defecto)::LAPLACIANO: userId y filterCode correctos",
+            "id": "65506d794265a4db5dd8473fc95cf487",
+            "passes": 1,
+            "fails": 0
+          },
+          {
+            "path": "::1. Los 6 filtros (imagen A, parámetros por defecto)::LAPLACIANO: métricas GPU (bloque, grid, hilos, tiempo)",
+            "id": "44fd9f75c2a211d7322ca43475154496",
+            "passes": 1,
+            "fails": 0,
+            "name": "LAPLACIANO: métricas GPU (bloque, grid, hilos, tiempo)"
+          },
+          {
+            "passes": 1,
+            "fails": 0,
+            "name": "LAPLACIANO: imagen final PNG 1280x720 descargable",
+            "path": "::1. Los 6 filtros (imagen A, parámetros por defecto)::LAPLACIANO: imagen final PNG 1280x720 descargable",
+            "id": "ea92faa2809f7f995ffa2d52d94822c8"
+          },
+          {
+            "name": "UPS_IDENTITY: COMPLETED",
+            "path": "::1. Los 6 filtros (imagen A, parámetros por defecto)::UPS_IDENTITY: COMPLETED",
+            "id": "97eb0fc15c4c180b24441d47545eca49",
+            "passes": 1,
+            "fails": 0
+          },
+          {
+            "id": "aaf4b3e25d22aa0cb0d7504b0d4cd0db",
+            "passes": 1,
+            "fails": 0,
+            "name": "UPS_IDENTITY: userId y filterCode correctos",
+            "path": "::1. Los 6 filtros (imagen A, parámetros por defecto)::UPS_IDENTITY: userId y filterCode correctos"
+          },
+          {
+            "id": "3817e3b58938d6517c6cbdc76281f263",
+            "passes": 1,
+            "fails": 0,
+            "name": "UPS_IDENTITY: métricas GPU (bloque, grid, hilos, tiempo)",
+            "path": "::1. Los 6 filtros (imagen A, parámetros por defecto)::UPS_IDENTITY: métricas GPU (bloque, grid, hilos, tiempo)"
+          },
+          {
+            "passes": 1,
+            "fails": 0,
+            "name": "UPS_IDENTITY: imagen final PNG 1280x720 descargable",
+            "path": "::1. Los 6 filtros (imagen A, parámetros por defecto)::UPS_IDENTITY: imagen final PNG 1280x720 descargable",
+            "id": "f0c0721b4506266e437a8ba9638ac316"
+          },
+          {
+            "name": "EXTRA_1: COMPLETED",
+            "path": "::1. Los 6 filtros (imagen A, parámetros por defecto)::EXTRA_1: COMPLETED",
+            "id": "b652a70e0d0d461d94c251ef91a1cdd0",
+            "passes": 1,
+            "fails": 0
+          },
+          {
+            "name": "EXTRA_1: userId y filterCode correctos",
+            "path": "::1. Los 6 filtros (imagen A, parámetros por defecto)::EXTRA_1: userId y filterCode correctos",
+            "id": "34c8985df10b61e2ebf5a77f82aa26b5",
+            "passes": 1,
+            "fails": 0
+          },
+          {
+            "name": "EXTRA_1: métricas GPU (bloque, grid, hilos, tiempo)",
+            "path": "::1. Los 6 filtros (imagen A, parámetros por defecto)::EXTRA_1: métricas GPU (bloque, grid, hilos, tiempo)",
+            "id": "539d5cf7b8e8ffe85ee367a657d6ece2",
+            "passes": 1,
+            "fails": 0
+          },
+          {
+            "fails": 0,
+            "name": "EXTRA_1: imagen final PNG 1280x720 descargable",
+            "path": "::1. Los 6 filtros (imagen A, parámetros por defecto)::EXTRA_1: imagen final PNG 1280x720 descargable",
+            "id": "c7f9966b5f98808882f8368be99470c7",
+            "passes": 1
+          },
+          {
+            "name": "EXTRA_2: COMPLETED",
+            "path": "::1. Los 6 filtros (imagen A, parámetros por defecto)::EXTRA_2: COMPLETED",
+            "id": "267e77ae64e09c04a0f15fbaa0618ddc",
+            "passes": 1,
+            "fails": 0
+          },
+          {
+            "path": "::1. Los 6 filtros (imagen A, parámetros por defecto)::EXTRA_2: userId y filterCode correctos",
+            "id": "5f9dfd32d32025c084f8c516bfe0bd6c",
+            "passes": 1,
+            "fails": 0,
+            "name": "EXTRA_2: userId y filterCode correctos"
+          },
+          {
+            "name": "EXTRA_2: métricas GPU (bloque, grid, hilos, tiempo)",
+            "path": "::1. Los 6 filtros (imagen A, parámetros por defecto)::EXTRA_2: métricas GPU (bloque, grid, hilos, tiempo)",
+            "id": "1b4dd2a98dc1c7eec5d50bf2c9be2015",
+            "passes": 1,
+            "fails": 0
+          },
+          {
+            "name": "EXTRA_2: imagen final PNG 1280x720 descargable",
+            "path": "::1. Los 6 filtros (imagen A, parámetros por defecto)::EXTRA_2: imagen final PNG 1280x720 descargable",
+            "id": "ae107b245d2577be63315f55d13b737c",
+            "passes": 1,
+            "fails": 0
+          }
+        ]
+      },
+      {
+        "checks": [
+          {
+            "name": "MEDIA kernelSize=9 se aplica",
+            "path": "::2. Parámetros explícitos::MEDIA kernelSize=9 se aplica",
+            "id": "e696718f70523aba6bcbf55ea28705e1",
+            "passes": 1,
+            "fails": 0
+          }
+        ],
+        "name": "2. Parámetros explícitos",
+        "path": "::2. Parámetros explícitos",
+        "id": "eeeba4606316162144e582569880b1ee",
+        "groups": []
+      },
+      {
+        "groups": [],
+        "checks": [
+          {
+            "path": "::3. Entradas inválidas (mensaje claro, sin ocupar la GPU)::archivo no válido: 400 INVALID_IMAGE",
+            "id": "29294a1f89ab464ac0d06d6b6f4391f6",
+            "passes": 1,
+            "fails": 0,
+            "name": "archivo no válido: 400 INVALID_IMAGE"
+          },
+          {
+            "name": "imagen 4097x8: 400 IMAGE_TOO_LARGE_DIMENSIONS",
+            "path": "::3. Entradas inválidas (mensaje claro, sin ocupar la GPU)::imagen 4097x8: 400 IMAGE_TOO_LARGE_DIMENSIONS",
+            "id": "0e1bfc2aeff45bd0456f279fa736d601",
+            "passes": 1,
+            "fails": 0
+          },
+          {
+            "name": "filtro desconocido: 400 UNKNOWN_FILTER",
+            "path": "::3. Entradas inválidas (mensaje claro, sin ocupar la GPU)::filtro desconocido: 400 UNKNOWN_FILTER",
+            "id": "59ccca1fc266c456a29d22c679a2785b",
+            "passes": 1,
+            "fails": 0
+          },
+          {
+            "id": "63d9634d331a8993164bc783b4114065",
+            "passes": 1,
+            "fails": 0,
+            "name": "kernelSize par: 400 INVALID_PARAMETERS",
+            "path": "::3. Entradas inválidas (mensaje claro, sin ocupar la GPU)::kernelSize par: 400 INVALID_PARAMETERS"
+          },
+          {
+            "name": "intensity fuera de rango: 400 INVALID_PARAMETERS",
+            "path": "::3. Entradas inválidas (mensaje claro, sin ocupar la GPU)::intensity fuera de rango: 400 INVALID_PARAMETERS",
+            "id": "3b75fa02acac2e9cac060ec370d48645",
+            "passes": 1,
+            "fails": 0
+          },
+          {
+            "name": "parámetro no declarado: 400 INVALID_PARAMETERS",
+            "path": "::3. Entradas inválidas (mensaje claro, sin ocupar la GPU)::parámetro no declarado: 400 INVALID_PARAMETERS",
+            "id": "d2b0e025ab0258deb3a32acdbea52d15",
+            "passes": 1,
+            "fails": 0
+          },
+          {
+            "name": "sin token: 401",
+            "path": "::3. Entradas inválidas (mensaje claro, sin ocupar la GPU)::sin token: 401",
+            "id": "ecd72b157501e2657962d5abddd81e99",
+            "passes": 1,
+            "fails": 0
+          }
+        ],
+        "name": "3. Entradas inválidas (mensaje claro, sin ocupar la GPU)",
+        "path": "::3. Entradas inválidas (mensaje claro, sin ocupar la GPU)",
+        "id": "b93c2659337b985ee4229a66af3e4334"
+      },
+      {
+        "name": "4. Recuperación: tras las solicitudes fallidas se atiende una válida",
+        "path": "::4. Recuperación: tras las solicitudes fallidas se atiende una válida",
+        "id": "2a164e2963831a437892f7fb782168ba",
+        "groups": [],
+        "checks": [
+          {
+            "path": "::4. Recuperación: tras las solicitudes fallidas se atiende una válida::solicitud válida posterior: COMPLETED",
+            "id": "eab9c98104d8160f8a443aa50f5d5144",
+            "passes": 1,
+            "fails": 0,
+            "name": "solicitud válida posterior: COMPLETED"
+          },
+          {
+            "id": "776dff0887a3803ab6928e5a3724e7c3",
+            "passes": 1,
+            "fails": 0,
+            "name": "resultado idéntico a la referencia",
+            "path": "::4. Recuperación: tras las solicitudes fallidas se atiende una válida::resultado idéntico a la referencia"
+          }
+        ]
+      },
+      {
+        "id": "4eaa660a623be65809771a44f8135bbe",
+        "groups": [],
+        "checks": [
+          {
+            "id": "27dd6f1dbfd3752e9370e18570628872",
+            "passes": 1,
+            "fails": 0,
+            "name": "historial: 200",
+            "path": "::5. Historial y permisos::historial: 200"
+          },
+          {
+            "name": "historial: contiene los jobs procesados",
+            "path": "::5. Historial y permisos::historial: contiene los jobs procesados",
+            "id": "9937e255e71aa1d42694ca4133bd3919",
+            "passes": 1,
+            "fails": 0
+          },
+          {
+            "path": "::5. Historial y permisos::historial: solo jobs propios",
+            "id": "dbe146beb7cff88b6ec7f37cc257f80f",
+            "passes": 1,
+            "fails": 0,
+            "name": "historial: solo jobs propios"
+          },
+          {
+            "path": "::5. Historial y permisos::historial: métricas persistidas (bloque, grid, hilos, tiempo)",
+            "id": "7c897c13691178d4f63fdbd4b2ec2bdd",
+            "passes": 1,
+            "fails": 0,
+            "name": "historial: métricas persistidas (bloque, grid, hilos, tiempo)"
+          },
+          {
+            "name": "historial: original con URL firmada",
+            "path": "::5. Historial y permisos::historial: original con URL firmada",
+            "id": "5728083a336931fb7b1d4cd36320cf5b",
+            "passes": 1,
+            "fails": 0
+          },
+          {
+            "name": "job ajeno consultado por B: 404",
+            "path": "::5. Historial y permisos::job ajeno consultado por B: 404",
+            "id": "d48e74ffafe0a32f98fe0713f455f74e",
+            "passes": 1,
+            "fails": 0
+          },
+          {
+            "id": "731e2185d090e34ce2257e6f126f8867",
+            "passes": 1,
+            "fails": 0,
+            "name": "historial de B no contiene jobs de A",
+            "path": "::5. Historial y permisos::historial de B no contiene jobs de A"
+          }
+        ],
+        "name": "5. Historial y permisos",
+        "path": "::5. Historial y permisos"
+      },
+      {
+        "name": "6. Aislamiento: A y B envían imágenes distintas a la vez",
+        "path": "::6. Aislamiento: A y B envían imágenes distintas a la vez",
+        "id": "7740154a80012b5a0a6484a79366d55e",
+        "groups": [],
+        "checks": [
+          {
+            "name": "8 solicitudes simultáneas: cada usuario recibe su propio resultado",
+            "path": "::6. Aislamiento: A y B envían imágenes distintas a la vez::8 solicitudes simultáneas: cada usuario recibe su propio resultado",
+            "id": "6640dd7cb5f46da913dbbd8af67f6cf7",
+            "passes": 1,
+            "fails": 0
+          }
+        ]
+      }
+    ],
+    "checks": [],
+    "name": ""
+  },
+  "options": {
+    "summaryTrendStats": [
+      "avg",
+      "min",
+      "med",
+      "p(90)",
+      "p(95)",
+      "max",
+      "count"
+    ],
+    "summaryTimeUnit": "",
+    "noColor": true
+  }
+}

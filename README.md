@@ -139,8 +139,9 @@ Todas las variables están en [`.env.example`](.env.example); las que no se defi
 | [docs/architecture/concurrency-policy.md](docs/architecture/concurrency-policy.md) | Semáforo GPU, cola acotada, rechazo 429 y recuperación de trabajos huérfanos. |
 | [docs/architecture/filters.md](docs/architecture/filters.md) | Catálogo matemático de los 6 filtros CUDA. |
 | [docs/architecture/gpu-environment.md](docs/architecture/gpu-environment.md) | Requisitos NVIDIA, imagen CUDA y política sin fallback a CPU. |
+| [docs/database/modelo-relacional.md](docs/database/modelo-relacional.md) | Diagrama del modelo relacional ([PNG](docs/database/modelo-relacional.png)), claves, restricciones y permisos RLS. |
 | [docs/database/migrations/](docs/database/migrations/) | Esquema, políticas RLS, Storage, Realtime y datos semilla. |
-| [load-tests/](load-tests/README.md) | Prueba k6 de extremo a extremo: smoke de los 6 filtros, ráfaga con 429 y carga sostenida. |
+| [load-tests/](load-tests/README.md) | Plan k6 automatizado: validación funcional, 3 niveles de carga, estrés, recuperación y análisis. |
 | [docs/evidence/](docs/evidence/README.md) | Evidencias de ejecución GPU y pruebas de carga para la defensa. |
 
 ## Pruebas
@@ -159,23 +160,30 @@ Todas las variables están en [`.env.example`](.env.example); las que no se defi
 # Análisis estático y pruebas de la app móvil
 (cd mobile-app && flutter analyze && flutter test)
 
-# Carga y concurrencia GPU (k6) de extremo a extremo; requiere el stack levantado
-# y un usuario de prueba. Ver load-tests/README.md
-(cd load-tests && k6 run -e TOKEN=<access token> gpu_concurrency_test.js)
+# Plan automatizado de carga, estrés y recuperación (k6); requiere el stack levantado.
+# Crea 2 usuarios de prueba, ejecuta todo (~20 min), analiza y limpia. Ver load-tests/README.md
+python load-tests/test_users.py create ~/k6_users.json
+bash load-tests/run_plan.sh ~/k6_users.json docs/evidence/load/$(date +%F)_plan
+python load-tests/test_users.py delete ~/k6_users.json
 ```
 
 ## Resultados de rendimiento
 
-Medidos el 2026-12-04 con k6 a través del Gateway, en una RTX 3050 Laptop con Supabase en la nube y una imagen de 1280×720. Archivos en [docs/evidence/](docs/evidence/README.md#resultados-2026-12-04).
+Plan ejecutado el 2026-12-04 a través del Gateway, con 2 usuarios autenticados, en una RTX 3050 Laptop con Supabase Free.
+Escenario representativo: `UPS_IDENTITY` sobre 1280×720. **Procesamiento completo** = envío + procesamiento + descarga de la imagen final; en cada solicitud se verifican el usuario y el SHA-256 contra la referencia.
+Análisis completo en [docs/evidence/load/2026-12-04_plan/](docs/evidence/load/2026-12-04_plan/README.md).
 
-| Escenario | Resultado |
-|---|---|
-| Smoke (6 filtros, validaciones, aislamiento entre usuarios) | 89/89 checks |
-| Ráfaga de 40 trabajos simultáneos | 40/40 completados · mediana 4,5 s |
-| Ráfaga con la GPU limitada a 1 permiso y cola 0 | 12 completados · 28 × `429 GPU_QUEUE_FULL` con `Retry-After` · 0 errores inesperados |
-| Sostenida, 4 trabajos/s durante 60 s | 240/240 completados · mediana 1,94 s · p95 2,3 s |
+| Fase | Usuarios | Exitosas/s | Mediana | p95 | Errores |
+|---|---|---|---|---|---|
+| Carga 1 / 2 / 3 | 2 / 4 / 8 | 0,41 / 0,92 / 1,94 | 4,8 / 4,2 / 4,1 s | 6,1 / 5,5 / 5,0 s | 0 % |
+| Estrés (mesetas) | 12 / 16 / 24 / 32 | 3,1 / 4,0 / 5,7 / 6,1 | 4,05 / 4,05 / 4,20 / 4,50 s | 4,8 / 4,9 / 5,3 / 5,8 s | 0 / 0 / 0 / **5,2 %** |
+| Recuperación | 2 | 0,42 | 4,7 s | 5,8 s | 0 % |
+| Repetición de carga 1 / 2 / 3 | 2 / 4 / 8 | 0,44 / 0,95 / 1,96 | 4,5 / 4,2 / 4,0 s | 5,4 / 5,1 / 5,2 s | 0 % |
 
-**Cuello de botella:** el kernel CUDA tarda una mediana de **0,21 ms, el 0,01 %** de los 2026 ms totales de un trabajo. El resto es E/S con Supabase: subir la original (23 %), descargar el resultado y subirlo (35 %), persistir (20 %) y crear el registro (10 %). La GPU trabajó al ~1 % de utilización de los SM.
+- **Corrección:** 1 279 procesamientos verificados. Ningún resultado se entregó al usuario equivocado ni difirió de la referencia. Las métricas GPU coinciden por `job_id` entre la API, los logs y `gpu_metrics`.
+- **Límite observado:** con 32 usuarios el rendimiento dejó de crecer y hubo 5,2 % de fallos, todos en Supabase Storage. Recuperación completa al bajar la carga.
+- **Cuello de botella:** el kernel CUDA tarda **0,2 ms, menos del 0,01 %** de los ≈ 4 s de un trabajo. La espera en la cola GPU fue 0 ms y los SM trabajaron al ~1 %. El tiempo se va en E/S con Supabase y en la descarga del PNG (≈ 750 KB).
+- **Rechazo controlado:** con la GPU limitada a 1 permiso + 0 en cola, una ráfaga de 40 dio 8 completadas y 32 `429 GPU_QUEUE_FULL`.
 
 **Hallazgo corregido:** el bulkhead por defecto de Spring Cloud CircuitBreaker limitaba el Gateway a 25 llamadas concurrentes. Una ráfaga recibía `503` y el circuit breaker se abría para todos los usuarios. Se desactivó y se añadió una prueba de regresión (ver [api-gateway.md](docs/architecture/api-gateway.md)).
 
@@ -199,10 +207,13 @@ Medidos el 2026-12-04 con k6 a través del Gateway, en una RTX 3050 Laptop con S
 | ms-processing | ✅ Orquestación reactiva GPU → Storage → historial con métricas y recuperación de huérfanos (8 pruebas) |
 | ms-gpu-pycuda | ✅ 6 kernels CUDA propios, cola acotada con 429, métricas con eventos CUDA (44 pruebas; las 13 de kernels se validan contra NumPy en la GPU, también dentro de la imagen Docker) |
 | mobile-app | ✅ Auth, Feed + Realtime, Historias 24 h, cámara con shaders GLSL, procesamiento GPU, seguidores, búsqueda y perfil |
-| Pruebas de carga | ✅ Ejecutadas contra el stack completo: smoke 89/89, ráfaga 40/40, sostenida 240/240 (p95 2,3 s), 429 verificado con capacidad reducida |
-| Evidencias | ✅ GPU, suites de pruebas, k6 y desglose de tiempos en [docs/evidence/](docs/evidence/README.md) · 🚧 faltan capturas de la app |
+| Pruebas de carga | ✅ Plan automatizado (funcional 42/42, 3 niveles, estrés hasta 32 VU, recuperación y repetición) con CSV, JSON, gráficas y correlación por `job_id` |
+| Evidencias | ✅ GPU, suites de pruebas, plan de carga y [modelo relacional](docs/database/modelo-relacional.md) en [docs/](docs/evidence/README.md) · 🚧 faltan capturas de la app |
 
 ### Pendiente
 
 - [ ] Capturas de pantalla de la app (feed, cámara con filtros, historias, perfil e historial GPU) y de `nvidia-smi` bajo carga en [docs/evidence/screenshots/](docs/evidence/README.md).
-- [ ] Eliminar de Supabase los usuarios de prueba de k6 (`k6-tester-a@upsglam.test`, `k6-tester-b@upsglam.test`) y sus trabajos e imágenes antes de la entrega, si no se van a reutilizar.
+- [ ] Mostrar en la app la imagen original junto al resultado y permitir descargar o guardar el resultado (requisitos del enunciado).
+- [ ] Generar la APK de Android y demostrar el acceso desde un celular en la red local.
+- [ ] Informe PDF y presentación.
+- [ ] Al terminar las pruebas: `python load-tests/test_users.py delete <credenciales>` para eliminar los usuarios de prueba y sus datos.
