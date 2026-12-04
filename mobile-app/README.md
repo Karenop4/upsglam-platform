@@ -7,13 +7,17 @@ Cliente Flutter de la plataforma **UPSGlam** con Clean Architecture, identidad v
 - **Autenticación (`features/auth/`):** inicio de sesión, registro con `username` (crea perfil vía trigger SQL) y sesión reactiva sin acoplar `supabase_flutter` a la capa Presentation.
 - **Configuración dinámica del servidor (`core/config/`):** cambio en caliente de la URL base del API Gateway (persistida con `SharedPreferences`) y prueba de conectividad contra `/actuator/health`.
 - **Feed social + Realtime (`features/feed/`):**
-  - Barra superior tipo **Historias** (`Tu historia +` y accesos a perfiles recientes).
-  - Flujo de **Nueva publicación** con cámara/galería (`image_picker`), carrusel horizontal deslizable de filtros (alineado con los 6 filtros CUDA) y paso de descripción.
+  - Barra superior de **Historias de 24 h** (propias y de los usuarios que sigo) con visor a pantalla completa (`story_viewer_page.dart`): barras de progreso, avance automático cada 5 s, navegación táctil, pausa al mantener presionado y borrado para el autor.
+  - Flujo de **Nueva publicación** (`create_post_page.dart`): cámara delantera/trasera o galería, carrusel de los 6 filtros CUDA con controles generados desde `GET /processing/filters`, **procesamiento en GPU** vía `POST /processing/jobs` y publicación como post permanente o como historia de 24 h.
+  - **Vista previa en vivo** de los filtros con el shader GLSL `shaders/live_filters.frag` (Impeller), con respaldo por `ColorFilter`/`ImageFilter` en Web y en tests. La imagen final siempre la procesa la GPU del servidor.
   - Pull-to-refresh, paginación infinita, **like optimista** con rollback, modal de comentarios en vivo, edición de descripción y borrado propio.
-  - Suscripción encapsulada a **Supabase Realtime** (`posts`, `likes`, `comments`) con prevención de doble conteo.
+  - Suscripción encapsulada a **Supabase Realtime** (`posts`, `likes`, `comments`, `stories`) con prevención de doble conteo.
 - **Búsqueda y Perfil (`features/profile/`):**
   - Pestaña **Buscar** por `@username` con debounce y vista de perfiles públicos.
+  - **Seguidores:** botón Seguir/Siguiendo optimista y listas de seguidores y seguidos (`follow_list_bottom_sheet.dart`) con navegación al perfil.
   - **Mi Perfil:** foto de perfil editable (cámara/galería subida a `upsglam-images/{userId}/avatars/`), edición de `@username`/bio, subida rápida de fotos y grilla de publicaciones de 3 columnas.
+  - **Historial GPU** (`profile_history_page.dart`): procesamientos propios desde `GET /processing/history`, con las métricas CUDA reales de cada trabajo.
+- **Procesamiento (`features/studio/`):** capa de datos y dominio del cliente de `ms-processing` (`/processing/filters`, `/jobs`, `/history`), usada por la creación de publicaciones y por el historial. `studio_page.dart` todavía es un placeholder.
 
 ## Ejecución en desarrollo
 

@@ -1,0 +1,5 @@
+NAME                               IMAGE                            COMMAND                  SERVICE         CREATED              STATUS                    PORTS
+upsglam-platform-api-gateway-1     upsglam-platform-api-gateway     "java -jar /app/app.…"   api-gateway     42 seconds ago       Up 11 seconds (healthy)   0.0.0.0:8080->8080/tcp, [::]:8080->8080/tcp
+upsglam-platform-ms-gpu-pycuda-1   upsglam-platform-ms-gpu-pycuda   "/opt/nvidia/nvidia_…"   ms-gpu-pycuda   About a minute ago   Up 37 seconds (healthy)   
+upsglam-platform-ms-processing-1   upsglam-platform-ms-processing   "java -jar /app/app.…"   ms-processing   46 seconds ago       Up 18 seconds (healthy)   8082/tcp
+upsglam-platform-ms-social-1       upsglam-platform-ms-social       "java -jar /app/app.…"   ms-social       About a minute ago   Up 37 seconds (healthy)   8081/tcp

@@ -1,0 +1,69 @@
+time="2026-12-04T02:31:44-05:00" level=info msg="Stack OK. Usuario A=cae7b333-b63d-49ca-af7d-c7d20ce94761, B=5dbe290c-2f1b-4839-8810-500513f7dfca. Filtros: MEDIA, NITIDEZ, LAPLACIANO, EXTRA_1, UPS_IDENTITY, EXTRA_2" source=console
+     █ 6 filtros con parámetros por defecto
+
+       ✓ 200: status COMPLETED
+       ✓ 200: id es UUID
+       ✓ 200: userId = sub del JWT
+       ✓ 200: filterCode = solicitado
+       ✓ 200: processedImageUrl presente
+       ✓ 200: métricas GPU reales
+       ✓ 200: totalThreads = grid·block
+       ✓ MEDIA: procesado
+       ✓ GET job: 200
+       ✓ GET job: mismo id/usuario/filtro
+       ✓ GET job: misma imagen procesada
+       ✓ GET job: originalImageUrl firmada
+       ✓ GET job ajeno: 404 JOB_NOT_FOUND
+       ✓ NITIDEZ: procesado
+       ✓ LAPLACIANO: procesado
+       ✓ UPS_IDENTITY: procesado
+       ✓ EXTRA_1: procesado
+       ✓ EXTRA_2: procesado
+
+     █ parámetros explícitos
+
+       ✓ 200: status COMPLETED
+       ✓ 200: id es UUID
+       ✓ 200: userId = sub del JWT
+       ✓ 200: filterCode = solicitado
+       ✓ 200: processedImageUrl presente
+       ✓ 200: métricas GPU reales
+       ✓ 200: totalThreads = grid·block
+       ✓ MEDIA kernelSize=9 se respeta
+
+     █ validación barata (400, sin ocupar la GPU)
+
+       ✓ kernelSize par: 400 INVALID_PARAMETERS
+       ✓ filtro desconocido: 400 UNKNOWN_FILTER
+
+     █ autenticación
+
+       ✓ sin token: 401
+
+     checks.............................: 100.00% ✓ 89       ✗ 0  
+     ✓ { phase:smoke }..................: 100.00% ✓ 89       ✗ 0  
+     data_received......................: 40 kB   2.1 kB/s
+     data_sent..........................: 661 kB  35 kB/s
+     gpu_kernel_ms......................: avg=651.79µs min=129.89µs med=223.8µs  p(90)=1.63ms   p(95)=1.94ms   max=2.24ms  count=7 
+     gpu_queue_wait_ms..................: avg=0s       min=0s       med=0s       p(90)=0s       p(95)=0s       max=0s      count=7 
+     gpu_transfer_ms....................: avg=680.77µs min=606µs    med=658.7µs  p(90)=767.04µs p(95)=816.86µs max=866.7µs count=7 
+     group_duration.....................: avg=4.54s    min=7.22ms   med=994.11ms p(90)=11.91s   p(95)=14.04s   max=16.17s  count=4 
+     http_req_blocked...................: avg=2.24ms   min=0s       med=0s       p(90)=648.96µs p(95)=1.47ms   max=53.36ms count=25
+     http_req_connecting................: avg=994.34µs min=0s       med=0s       p(90)=639.42µs p(95)=1.07ms   max=22.71ms count=25
+     http_req_duration..................: avg=750.76ms min=7.22ms   med=389.97ms p(90)=2.1s     p(95)=2.21s    max=2.72s   count=25
+       { expected_response:true }.......: avg=1.09s    min=19.54ms  med=424.84ms p(90)=2.2s     p(95)=2.34s    max=2.72s   count=16
+     ✓ { phase:sustained,status:200 }...: avg=0s       min=0s       med=0s       p(90)=0s       p(95)=0s       max=0s      count=0 
+     http_req_failed....................: 36.00%  ✓ 9        ✗ 16 
+     http_req_receiving.................: avg=1.11ms   min=0s       med=0s       p(90)=991.56µs p(95)=2.14ms   max=22.16ms count=25
+     http_req_sending...................: avg=107.41µs min=0s       med=0s       p(90)=536.2µs  p(95)=542.52µs max=546.6µs count=25
+     http_req_tls_handshaking...........: avg=1.18ms   min=0s       med=0s       p(90)=0s       p(95)=0s       max=29.61ms count=25
+     http_req_waiting...................: avg=749.53ms min=7.22ms   med=389.44ms p(90)=2.1s     p(95)=2.21s    max=2.72s   count=25
+     http_reqs..........................: 25      1.325314/s
+     iteration_duration.................: avg=18.17s   min=18.17s   med=18.17s   p(90)=18.17s   p(95)=18.17s   max=18.17s  count=1 
+     iterations.........................: 1       0.053013/s
+   ✓ job_contract_ok....................: 100.00% ✓ 7        ✗ 0  
+     job_total_ms.......................: avg=2.04s    min=1.59s    med=1.95s    p(90)=2.4s     p(95)=2.55s    max=2.7s    count=7 
+     jobs_completed.....................: 7       0.371088/s
+   ✓ jobs_unexpected....................: 0       0/s
+     vus................................: 1       min=1      max=1
+     vus_max............................: 1       min=1      max=1

@@ -17,6 +17,15 @@ spring:
   lifecycle:
     timeout-per-shutdown-phase: 20s
   cloud:
+    # Spring Cloud CircuitBreaker envuelve cada llamada en un bulkhead de
+    # Resilience4j (25 llamadas concurrentes por defecto). Se desactiva: el
+    # Gateway no limita concurrencia; la contrapresión la aplica ms-gpu-pycuda
+    # (cola acotada + 429 GPU_QUEUE_FULL). Con el bulkhead, una ráfaga recibía
+    # 503 y además abría el circuit breaker para todos los usuarios.
+    circuitbreaker:
+      bulkhead:
+        resilience4j:
+          enabled: false
     gateway:
       server:
         webflux:

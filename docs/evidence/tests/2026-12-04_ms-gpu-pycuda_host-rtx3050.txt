@@ -1,0 +1,53 @@
+test_cancelled_waiter_returns_permit (test_concurrency_manager.ConcurrencyManagerTest.test_cancelled_waiter_returns_permit) ... ok
+test_limits_parallelism_and_keeps_fifo_order (test_concurrency_manager.ConcurrencyManagerTest.test_limits_parallelism_and_keeps_fifo_order) ... ok
+test_measures_queue_wait (test_concurrency_manager.ConcurrencyManagerTest.test_measures_queue_wait) ... ok
+test_queue_timeout_does_not_leak_permits (test_concurrency_manager.ConcurrencyManagerTest.test_queue_timeout_does_not_leak_permits) ... ok
+test_rejects_when_queue_is_full (test_concurrency_manager.ConcurrencyManagerTest.test_rejects_when_queue_is_full) ... ok
+test_catalog_is_serializable (test_filter_registry.FilterRegistryTest.test_catalog_is_serializable) ... ok
+test_defaults_are_applied (test_filter_registry.FilterRegistryTest.test_defaults_are_applied) ... ok
+test_every_kernel_matches_fixed_signature (test_filter_registry.FilterRegistryTest.test_every_kernel_matches_fixed_signature) ... ok
+test_rejects_out_of_range_and_even_sizes (test_filter_registry.FilterRegistryTest.test_rejects_out_of_range_and_even_sizes) ... ok
+test_rejects_unknown_filter (test_filter_registry.FilterRegistryTest.test_rejects_unknown_filter) ... ok
+test_rejects_unsupported_parameter (test_filter_registry.FilterRegistryTest.test_rejects_unsupported_parameter) ... ok
+test_six_filters_registered (test_filter_registry.FilterRegistryTest.test_six_filters_registered) ... ok
+test_valid_explicit_parameters (test_filter_registry.FilterRegistryTest.test_valid_explicit_parameters) ... ok
+ok
+test_all_kernels_compile (test_gpu_kernels.GpuKernelTest.test_all_kernels_compile) ... ok
+test_cyber_neon_matches_reference (test_gpu_kernels.GpuKernelTest.test_cyber_neon_matches_reference) ... ok
+test_laplacian_uniform_is_zero_and_matches_reference (test_gpu_kernels.GpuKernelTest.test_laplacian_uniform_is_zero_and_matches_reference) ... ok
+test_mean_uniform_and_matches_reference (test_gpu_kernels.GpuKernelTest.test_mean_uniform_and_matches_reference) ... ok
+test_metrics_are_real_and_consistent (test_gpu_kernels.GpuKernelTest.test_metrics_are_real_and_consistent) ... ok
+test_pixel_art_known_result (test_gpu_kernels.GpuKernelTest.test_pixel_art_known_result) ... ok
+test_pixel_art_matches_reference_exactly (test_gpu_kernels.GpuKernelTest.test_pixel_art_matches_reference_exactly) ... ok
+test_pixel_art_resolution_is_relative_to_image (test_gpu_kernels.GpuKernelTest.test_pixel_art_resolution_is_relative_to_image) ... ok
+test_sharpen_uniform_and_matches_reference (test_gpu_kernels.GpuKernelTest.test_sharpen_uniform_and_matches_reference) ... ok
+test_ups_black_image_is_mostly_ink (test_gpu_kernels.GpuKernelTest.test_ups_black_image_is_mostly_ink) ... ok
+test_ups_logo_region_and_blend_rule (test_gpu_kernels.GpuKernelTest.test_ups_logo_region_and_blend_rule)
+test_ups_white_image_is_paper (test_gpu_kernels.GpuKernelTest.test_ups_white_image_is_paper) ... ok
+test_decodes_to_rgb_uint8 (test_image_io.ImageIOAdapterTest.test_decodes_to_rgb_uint8) ... ok
+test_png_roundtrip_is_lossless (test_image_io.ImageIOAdapterTest.test_png_roundtrip_is_lossless) ... ok
+test_rejects_too_large_dimensions (test_image_io.ImageIOAdapterTest.test_rejects_too_large_dimensions) ... ok
+test_rejects_truncated_image (test_image_io.ImageIOAdapterTest.test_rejects_truncated_image) ... ok
+test_detects_real_formats (test_image_io.ValidatorsTest.test_detects_real_formats) ... ok
+test_file_size (test_image_io.ValidatorsTest.test_file_size) ... ok
+test_rejects_non_images (test_image_io.ValidatorsTest.test_rejects_non_images) ... ok
+test_request_id (test_image_io.ValidatorsTest.test_request_id) ... ok
+test_catalog (test_routes.RoutesTest.test_catalog) ... ok
+test_each_request_gets_its_own_result (test_routes.RoutesTest.test_each_request_gets_its_own_result) ... ok
+test_file_too_large (test_routes.RoutesTest.test_file_too_large) ... ok
+test_gpu_failure_then_recovery (test_routes.RoutesTest.test_gpu_failure_then_recovery) ... GPU_FAILED request_id=e4377cce-e663-4043-bf8c-4081943bc3a8 user_id=d496ee71-ea7b-4458-9686-d3f23925b533 filter='EXTRA_2' stage=GPU error_code=GPU_PROCESSING_FAILED launched=True message=fallo simulado
+ok
+test_gpu_unavailable_is_503_not_cpu_fallback (test_routes.RoutesTest.test_gpu_unavailable_is_503_not_cpu_fallback) ... ok
+test_invalid_inputs (test_routes.RoutesTest.test_invalid_inputs) ... GPU_FAILED request_id=d953e2ef-fa13-4b0d-b74f-1ebe65f9c754 user_id=217ed761-4729-4405-9242-69df695cf432 filter='EXTRA_2' stage=VALIDATION error_code=INVALID_IMAGE launched=False message=El contenido no es una imagen JPEG, PNG o WEBP válida.
+GPU_FAILED request_id=15602070-3146-4d5d-ad26-16c6bcccc129 user_id=662a4a47-339e-4410-9544-bfb1312b8009 filter='EXTRA_2' stage=VALIDATION error_code=IMAGE_TOO_LARGE_DIMENSIONS launched=False message=Dimensiones 300x10 fuera del rango permitido (máx. 256x256).
+ok
+test_process_and_download_result (test_routes.RoutesTest.test_process_and_download_result) ... ok
+test_evicts_oldest_when_full (test_temp_result_store.TempResultStoreTest.test_evicts_oldest_when_full) ... RESULT_EVICTED request_id=a reason=capacity
+ok
+test_expires_after_ttl (test_temp_result_store.TempResultStoreTest.test_expires_after_ttl) ... ok
+test_put_get_delete (test_temp_result_store.TempResultStoreTest.test_put_get_delete) ... ok
+
+----------------------------------------------------------------------
+Ran 44 tests in 1.216s
+
+OK

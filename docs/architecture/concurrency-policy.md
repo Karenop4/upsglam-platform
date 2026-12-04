@@ -21,6 +21,7 @@ Flujo de una solicitud en `ImageProcessorUseCase`:
 2. **Permiso (`ConcurrencyManager`):**
    - Si hay permiso libre y nadie esperando, la solicitud entra de inmediato (`queueWaitMs = 0`).
    - Si no, entra a la cola FIFO. Si la cola ya tiene `GPU_QUEUE_MAX_SIZE` solicitudes, se responde **`429 GPU_QUEUE_FULL`** de inmediato, con `Retry-After`.
+   - Esta es la **única** limitación de concurrencia del sistema: el API Gateway no tiene bulkhead (ver [api-gateway.md](api-gateway.md)), así que el 429 llega intacto al cliente en vez de convertirse en un 503 del Gateway.
    - Si espera más de `GPU_TASK_TIMEOUT_SECONDS`, se responde **`503 GPU_QUEUE_TIMEOUT`**.
    - El tiempo real de espera se reporta como `gpuMetrics.queueWaitMs`.
 3. **Ejecución:** un pool de `GPU_MAX_CONCURRENT_TASKS` hilos. Cada solicitud usa su **propio stream CUDA**, sus propios buffers (host pinned y VRAM) y libera todo al terminar, también si falla.
@@ -31,6 +32,7 @@ Flujo de una solicitud en `ImageProcessorUseCase`:
 - **HTTP:** el servicio corre en un único proceso uvicorn y un event loop. Atiende muchas conexiones a la vez porque la decodificación y la GPU corren en hilos aparte.
 - **Kernels:** se permiten hasta 4 solicitudes simultáneas en la GPU, cada una en su stream. Eso **no garantiza** que 4 kernels se ejecuten a la vez: un kernel de una imagen grande ocupa todos los SM, y el planificador del hardware los superpone solo si sobran recursos. Lo que sí se superpone son las copias H2D/D2H de una solicitud con el kernel de otra (motor de copia independiente).
 - **Medición de referencia** (RTX 3050 Laptop, 1024×1024, 300 ejecuciones, medianas): el kernel tarda ~0,36 ms en EXTRA_2 (Pixel art, N = 32) y ~0,22 ms en UPS_IDENTITY, mientras que las transferencias H2D + D2H tardan ~0,63–0,72 ms. El cálculo es una fracción pequeña del tiempo total; a mayor carga dominan la espera en cola, la codificación PNG y la red.
+- **Medición de extremo a extremo** (k6 a través del Gateway, 2026-12-04, 347 trabajos de 1280×720): mediana total de 2026 ms, de los cuales el kernel es 0,21 ms (0,01 %). El resto es E/S con Supabase: subidas a Storage, PostgREST y persistencia. La utilización de los SM se mantuvo en ~1 %, y con la capacidad 4 + 16 una ráfaga de 40 no llenó la cola. Ver [docs/evidence/README.md](../evidence/README.md#resultados-2026-12-04).
 - **Aislamiento:** ningún buffer se comparte entre solicitudes. El único estado compartido es de solo lectura: módulos compilados y el logo UPS en VRAM. `tests/test_gpu_kernels.py` envía 12 imágenes distintas a la vez y verifica que cada `requestId` recibe su propio resultado, idéntico a la referencia.
 
 ### Errores CUDA y recuperación

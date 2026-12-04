@@ -204,7 +204,7 @@ paths:
         - Profile
       responses:
         '200':
-          description: Datos del perfil del usuario
+          description: Datos del perfil del usuario (ProfileResponse)
     patch:
       summary: Actualizar perfil del usuario autenticado (username, bio, avatarUrl)
       tags:
@@ -246,9 +246,156 @@ paths:
             format: uuid
       responses:
         '200':
-          description: Datos públicos del perfil
+          description: Datos públicos del perfil (incluye followersCount, followingCount y followedByMe)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileResponse'
         '404':
           description: Perfil no encontrado
+  /social/profile/{profileId}/follow:
+    parameters:
+      - name: profileId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      summary: Seguir a un usuario (idempotente)
+      description: >-
+        Repetir la solicitud no genera error (PostgREST con
+        resolution=ignore-duplicates). Los contadores followers_count y
+        following_count de profiles se actualizan con triggers (005_follows.sql).
+      operationId: followProfile
+      tags:
+        - Follows
+      responses:
+        '204':
+          description: El usuario autenticado ahora sigue al perfil
+        '400':
+          description: No puedes seguirte a ti mismo
+        '404':
+          description: Perfil no encontrado
+    delete:
+      summary: Dejar de seguir a un usuario (idempotente)
+      operationId: unfollowProfile
+      tags:
+        - Follows
+      responses:
+        '204':
+          description: Ya no se sigue al perfil (también si no se seguía)
+  /social/profile/{profileId}/followers:
+    get:
+      summary: Listar los seguidores de un perfil
+      operationId: listFollowers
+      tags:
+        - Follows
+      parameters:
+        - $ref: '#/components/parameters/ProfileIdPath'
+        - $ref: '#/components/parameters/FollowLimit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Perfiles que siguen a profileId
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProfileResponse'
+        '400':
+          description: Paginación inválida (limit 1-50, offset >= 0)
+  /social/profile/{profileId}/following:
+    get:
+      summary: Listar los perfiles que sigue un usuario
+      operationId: listFollowing
+      tags:
+        - Follows
+      parameters:
+        - $ref: '#/components/parameters/ProfileIdPath'
+        - $ref: '#/components/parameters/FollowLimit'
+        - $ref: '#/components/parameters/Offset'
+      responses:
+        '200':
+          description: Perfiles seguidos por profileId
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProfileResponse'
+        '400':
+          description: Paginación inválida (limit 1-50, offset >= 0)
+  /social/stories:
+    get:
+      summary: Historias activas (24 h) del usuario autenticado y de quienes sigue
+      description: >-
+        Solo devuelve historias con expires_at > now() (también lo impone la
+        política RLS de 004_stories.sql). Orden cronológico descendente.
+      operationId: listActiveStories
+      tags:
+        - Stories
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        '200':
+          description: Historias activas
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StoryResponse'
+        '400':
+          description: limit fuera de rango
+    post:
+      summary: Publicar una historia (expira a las 24 h)
+      operationId: createStory
+      tags:
+        - Stories
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StoryRequest'
+      responses:
+        '201':
+          description: Historia creada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StoryResponse'
+        '400':
+          description: imageUrl ausente o no http(s), o caption > 300 caracteres
+  /social/stories/{storyId}:
+    delete:
+      summary: Eliminar una historia propia
+      operationId: deleteStory
+      tags:
+        - Stories
+      parameters:
+        - name: storyId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Historia eliminada
+        '403':
+          description: La historia pertenece a otro usuario
+        '404':
+          description: Historia no encontrada
   /social/posts:
     get:
       summary: Obtener feed cronológico de publicaciones (opcionalmente filtrado por userId)
@@ -573,6 +720,31 @@ components:
         Access token de Supabase Auth (ES256 vía JWKS; HS256 legado opcional).
         Se validan exp, nbf, iss (${SUPABASE_URL}/auth/v1), aud (authenticated)
         y sub.
+  parameters:
+    ProfileIdPath:
+      name: profileId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    FollowLimit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 20
+    Offset:
+      name: offset
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
   schemas:
     GatewayError:
       type: object
@@ -664,7 +836,7 @@ components:
             - HALFTONE_AND_COMPOSITION
         parameters:
           type: array
-          description: Vacío si el filtro no admite parámetros (p. ej. LAPLACIANO).
+          description: Parámetros que el filtro declara; cualquier otro se rechaza con INVALID_PARAMETERS.
           items:
             $ref: '#/components/schemas/FilterParameterDescriptor'
     ProcessingJobRequest:
@@ -878,3 +1050,85 @@ components:
             - $ref: '#/components/schemas/GpuMetrics'
           nullable: true
           description: Solo presente si el fallo ocurrió después del lanzamiento.
+    # -------------------------------------------------------------------------
+    # Social (ms-social): perfiles, seguidores e historias
+    # -------------------------------------------------------------------------
+    ProfileResponse:
+      type: object
+      required: [id, username, followersCount, followingCount, followedByMe]
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+        bio:
+          type: string
+          nullable: true
+        avatarUrl:
+          type: string
+          format: uri
+          nullable: true
+        followersCount:
+          type: integer
+        followingCount:
+          type: integer
+        followedByMe:
+          type: boolean
+          description: true si el usuario autenticado sigue a este perfil.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    StoryRequest:
+      type: object
+      required: [imageUrl]
+      properties:
+        processingRequestId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Job de ms-processing que generó la imagen, si aplica.
+        imageUrl:
+          type: string
+          format: uri
+          maxLength: 2048
+          description: URL http(s), normalmente processedImageUrl de un job.
+        caption:
+          type: string
+          maxLength: 300
+          nullable: true
+    StoryResponse:
+      type: object
+      required: [id, userId, imageUrl, createdAt, expiresAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        authorUsername:
+          type: string
+        authorAvatarUrl:
+          type: string
+          nullable: true
+        processingRequestId:
+          type: string
+          format: uuid
+          nullable: true
+        imageUrl:
+          type: string
+          format: uri
+        caption:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+          description: createdAt + 24 h.
