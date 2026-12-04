@@ -106,6 +106,13 @@ Filtros aplicados a ambas rutas:
 - **Circuit breaker (Resilience4j):** ventana de 20 llamadas, se abre con ≥ 50 %
   de fallos (mínimo 10 llamadas), permanece abierto 15 s y prueba 3 llamadas en
   semiabierto. El time limiter es el timeout de la ruta + 2 s.
+- **Sin bulkhead:** Spring Cloud CircuitBreaker activa por defecto un bulkhead de
+  Resilience4j de 25 llamadas concurrentes por ruta. Está **desactivado**
+  (`spring.cloud.circuitbreaker.bulkhead.resilience4j.enabled: false`): el Gateway
+  no limita la concurrencia, porque esa contrapresión ya la aplica `ms-gpu-pycuda`
+  con su cola acotada y `429 GPU_QUEUE_FULL`. Con el bulkhead activo, la prueba de
+  carga mostró que una ráfaga de 40 trabajos recibía 15 respuestas `503` y que esos
+  rechazos **abrían el circuit breaker** para todos los usuarios durante 15 s.
 
 ## 4. Respuestas de error
 
@@ -157,7 +164,7 @@ detalles).
 ## 6. Operación
 
 ```bash
-# Build y tests (14 pruebas de integración)
+# Build y tests (15 pruebas de integración)
 cd services/api-gateway && ./mvnw clean verify
 
 # Levantar todo el stack (el Gateway espera a que ms-social y ms-processing estén healthy)
@@ -196,6 +203,7 @@ Docker):
 | HS256 con el secreto correcto / incorrecto | 200 / 401 |
 | `/internal/gpu/health` con token | 403 |
 | Microservicio caído | 503 JSON (no 401) |
+| 40 peticiones simultáneas a un destino lento (1,5 s) | Las 40 reciben 200: el Gateway no impone un bulkhead |
 
 ## 8. Fuera de alcance (demo)
 

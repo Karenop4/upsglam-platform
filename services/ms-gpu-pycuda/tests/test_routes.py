@@ -138,7 +138,7 @@ class RoutesTest(unittest.TestCase):
         self.assertError(self.post(data={"filterCode": "MEDIA", "kernelSize": "4"}), 400, "INVALID_PARAMETERS")
         self.assertError(self.post(data={"filterCode": "MEDIA", "kernelSize": "abc"}), 400, "INVALID_PARAMETERS")
         self.assertError(self.post(data={"filterCode": "NITIDEZ", "intensity": "nan"}), 400, "INVALID_PARAMETERS")
-        self.assertError(self.post(data={"filterCode": "LAPLACIANO", "intensity": "1"}), 400, "INVALID_PARAMETERS")
+        self.assertError(self.post(data={"filterCode": "EXTRA_2", "intensity": "1"}), 400, "INVALID_PARAMETERS")
         self.assertError(self.post(files={"image": ("a.png", png(size=(300, 10)), "image/png")}),
                          400, "IMAGE_TOO_LARGE_DIMENSIONS")
         self.assertError(self.post(hdrs={"X-Request-Id": "../etc", "X-User-Id": str(uuid.uuid4())}),

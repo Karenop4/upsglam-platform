@@ -1,0 +1,35 @@
+time="2026-12-04T02:32:11-05:00" level=info msg="Stack OK. Usuario A=cae7b333-b63d-49ca-af7d-c7d20ce94761, B=5dbe290c-2f1b-4839-8810-500513f7dfca. Filtros: MEDIA, NITIDEZ, LAPLACIANO, EXTRA_1, UPS_IDENTITY, EXTRA_2" source=console
+     ✓ 200: status COMPLETED
+     ✓ 200: id es UUID
+     ✓ 200: userId = sub del JWT
+     ✓ 200: filterCode = solicitado
+     ✓ 200: processedImageUrl presente
+     ✓ 200: métricas GPU reales
+     ✓ 200: totalThreads = grid·block
+
+     checks.............................: 100.00% ✓ 1680     ✗ 0   
+     ✓ { phase:smoke }..................: 0.00%   ✓ 0        ✗ 0   
+     data_received......................: 432 kB  7.0 kB/s
+     data_sent..........................: 17 MB   277 kB/s
+     gpu_kernel_ms......................: avg=295.44µs min=126.7µs med=203.2µs p(90)=689.12µs p(95)=704.26µs max=1.15ms  count=240
+     gpu_queue_wait_ms..................: avg=0s       min=0s      med=0s      p(90)=0s       p(95)=0s       max=0s      count=240
+     gpu_transfer_ms....................: avg=726.72µs min=570.5µs med=701.6µs p(90)=793.19µs p(95)=878.64µs max=1.98ms  count=240
+     http_req_blocked...................: avg=319.69µs min=0s      med=0s      p(90)=0s       p(95)=533.99µs max=63ms    count=243
+     http_req_connecting................: avg=152.3µs  min=0s      med=0s      p(90)=0s       p(95)=531.79µs max=24.12ms count=243
+     http_req_duration..................: avg=1.92s    min=11.6ms  med=1.94s   p(90)=2.22s    p(95)=2.3s     max=2.82s   count=243
+       { expected_response:true }.......: avg=1.92s    min=11.6ms  med=1.94s   p(90)=2.22s    p(95)=2.3s     max=2.82s   count=243
+     ✓ { phase:sustained,status:200 }...: avg=1.94s    min=1.46s   med=1.94s   p(90)=2.22s    p(95)=2.3s     max=2.82s   count=240
+     http_req_failed....................: 0.00%   ✓ 0        ✗ 243 
+     http_req_receiving.................: avg=114.89µs min=0s      med=0s      p(90)=538.47µs p(95)=548.78µs max=1.29ms  count=243
+     http_req_sending...................: avg=190.18µs min=0s      med=0s      p(90)=539.55µs p(95)=603.68µs max=1.13ms  count=243
+     http_req_tls_handshaking...........: avg=157.85µs min=0s      med=0s      p(90)=0s       p(95)=0s       max=38.35ms count=243
+     http_req_waiting...................: avg=1.92s    min=10.41ms med=1.94s   p(90)=2.22s    p(95)=2.3s     max=2.82s   count=243
+     http_reqs..........................: 243     3.909147/s
+     iteration_duration.................: avg=1.94s    min=1.46s   med=1.94s   p(90)=2.22s    p(95)=2.3s     max=2.82s   count=240
+     iterations.........................: 240     3.860886/s
+   ✓ job_contract_ok....................: 100.00% ✓ 240      ✗ 0   
+     job_total_ms.......................: avg=1.93s    min=1.45s   med=1.93s   p(90)=2.21s    p(95)=2.29s    max=2.81s   count=240
+     jobs_completed.....................: 240     3.860886/s
+   ✓ jobs_unexpected....................: 0       0/s
+     vus................................: 2       min=2      max=10
+     vus_max............................: 20      min=20     max=20

@@ -1,0 +1,598 @@
+{
+  "root_group": {
+    "id": "d41d8cd98f00b204e9800998ecf8427e",
+    "groups": [
+      {
+        "groups": [],
+        "checks": [
+          {
+            "path": "::6 filtros con parámetros por defecto::200: status COMPLETED",
+            "id": "a28ff5ccf223049799ffe3b64bd3cc39",
+            "passes": 6,
+            "fails": 0,
+            "name": "200: status COMPLETED"
+          },
+          {
+            "path": "::6 filtros con parámetros por defecto::200: id es UUID",
+            "id": "7fdcc1836f59e121e7de0c4754c81ba6",
+            "passes": 6,
+            "fails": 0,
+            "name": "200: id es UUID"
+          },
+          {
+            "name": "200: userId = sub del JWT",
+            "path": "::6 filtros con parámetros por defecto::200: userId = sub del JWT",
+            "id": "c5dbe37df3214b26ac1a02aa49602065",
+            "passes": 6,
+            "fails": 0
+          },
+          {
+            "passes": 6,
+            "fails": 0,
+            "name": "200: filterCode = solicitado",
+            "path": "::6 filtros con parámetros por defecto::200: filterCode = solicitado",
+            "id": "d49eb2a219da1bae98ae755e11538dc7"
+          },
+          {
+            "fails": 0,
+            "name": "200: processedImageUrl presente",
+            "path": "::6 filtros con parámetros por defecto::200: processedImageUrl presente",
+            "id": "d97fd6e633ad1b0c9cbda02d8808dca1",
+            "passes": 6
+          },
+          {
+            "name": "200: métricas GPU reales",
+            "path": "::6 filtros con parámetros por defecto::200: métricas GPU reales",
+            "id": "eda5ab66e12a436c87acd167897546ac",
+            "passes": 6,
+            "fails": 0
+          },
+          {
+            "name": "200: totalThreads = grid·block",
+            "path": "::6 filtros con parámetros por defecto::200: totalThreads = grid·block",
+            "id": "6994b5d7f917483e435e0e7d11e00158",
+            "passes": 6,
+            "fails": 0
+          },
+          {
+            "name": "MEDIA: procesado",
+            "path": "::6 filtros con parámetros por defecto::MEDIA: procesado",
+            "id": "9094bf78a0102d4d611764214d0a9539",
+            "passes": 1,
+            "fails": 0
+          },
+          {
+            "name": "GET job: 200",
+            "path": "::6 filtros con parámetros por defecto::GET job: 200",
+            "id": "2823b9ec5a851f7f08bd70970990f68d",
+            "passes": 6,
+            "fails": 0
+          },
+          {
+            "fails": 0,
+            "name": "GET job: mismo id/usuario/filtro",
+            "path": "::6 filtros con parámetros por defecto::GET job: mismo id/usuario/filtro",
+            "id": "73ec9f05c30b2110399c9e109e4c83e5",
+            "passes": 6
+          },
+          {
+            "name": "GET job: misma imagen procesada",
+            "path": "::6 filtros con parámetros por defecto::GET job: misma imagen procesada",
+            "id": "29d25e854bfda630327e84d48670103a",
+            "passes": 6,
+            "fails": 0
+          },
+          {
+            "fails": 0,
+            "name": "GET job: originalImageUrl firmada",
+            "path": "::6 filtros con parámetros por defecto::GET job: originalImageUrl firmada",
+            "id": "4c33dc0ea9851434cd07c882bcba80b7",
+            "passes": 6
+          },
+          {
+            "passes": 6,
+            "fails": 0,
+            "name": "GET job ajeno: 404 JOB_NOT_FOUND",
+            "path": "::6 filtros con parámetros por defecto::GET job ajeno: 404 JOB_NOT_FOUND",
+            "id": "a2ee0c517de59677e9b3879dc995c58e"
+          },
+          {
+            "name": "NITIDEZ: procesado",
+            "path": "::6 filtros con parámetros por defecto::NITIDEZ: procesado",
+            "id": "b010427f6f46233ed122f98dc79d3767",
+            "passes": 1,
+            "fails": 0
+          },
+          {
+            "id": "b5d121260975ecb76abf1939670f28b5",
+            "passes": 1,
+            "fails": 0,
+            "name": "LAPLACIANO: procesado",
+            "path": "::6 filtros con parámetros por defecto::LAPLACIANO: procesado"
+          },
+          {
+            "path": "::6 filtros con parámetros por defecto::UPS_IDENTITY: procesado",
+            "id": "021a5ab8daf7306c63f31dc50d05b92b",
+            "passes": 1,
+            "fails": 0,
+            "name": "UPS_IDENTITY: procesado"
+          },
+          {
+            "name": "EXTRA_1: procesado",
+            "path": "::6 filtros con parámetros por defecto::EXTRA_1: procesado",
+            "id": "9d5889335a4c5246cca517ac03be9339",
+            "passes": 1,
+            "fails": 0
+          },
+          {
+            "name": "EXTRA_2: procesado",
+            "path": "::6 filtros con parámetros por defecto::EXTRA_2: procesado",
+            "id": "cfc984b7531ff3a5b77c2a0716f19e70",
+            "passes": 1,
+            "fails": 0
+          }
+        ],
+        "name": "6 filtros con parámetros por defecto",
+        "path": "::6 filtros con parámetros por defecto",
+        "id": "cf7f29e3d3eb6d8d907bcc958ac63d08"
+      },
+      {
+        "name": "parámetros explícitos",
+        "path": "::parámetros explícitos",
+        "id": "0ad85efb8b545f17d53bf7f3337b9f53",
+        "groups": [],
+        "checks": [
+          {
+            "id": "4de5700631c34e03c6984d5f01b656f1",
+            "passes": 1,
+            "fails": 0,
+            "name": "200: status COMPLETED",
+            "path": "::parámetros explícitos::200: status COMPLETED"
+          },
+          {
+            "passes": 1,
+            "fails": 0,
+            "name": "200: id es UUID",
+            "path": "::parámetros explícitos::200: id es UUID",
+            "id": "6f4ee069ee6e1ae08b6e7a9a90f36385"
+          },
+          {
+            "id": "6ba05b352f046eb2bd14d24ff9de7796",
+            "passes": 1,
+            "fails": 0,
+            "name": "200: userId = sub del JWT",
+            "path": "::parámetros explícitos::200: userId = sub del JWT"
+          },
+          {
+            "name": "200: filterCode = solicitado",
+            "path": "::parámetros explícitos::200: filterCode = solicitado",
+            "id": "935f968633628d583a93f6b83a43a04f",
+            "passes": 1,
+            "fails": 0
+          },
+          {
+            "name": "200: processedImageUrl presente",
+            "path": "::parámetros explícitos::200: processedImageUrl presente",
+            "id": "12900f1e9fd862a38b03f2deba0a046b",
+            "passes": 1,
+            "fails": 0
+          },
+          {
+            "name": "200: métricas GPU reales",
+            "path": "::parámetros explícitos::200: métricas GPU reales",
+            "id": "455fc32f8136fdb88758f694b48d50c1",
+            "passes": 1,
+            "fails": 0
+          },
+          {
+            "name": "200: totalThreads = grid·block",
+            "path": "::parámetros explícitos::200: totalThreads = grid·block",
+            "id": "88861eb1836c0cfc7c4cf81cffee6605",
+            "passes": 1,
+            "fails": 0
+          },
+          {
+            "id": "755a7be5c98dfe229da3e394e0cf315f",
+            "passes": 1,
+            "fails": 0,
+            "name": "MEDIA kernelSize=9 se respeta",
+            "path": "::parámetros explícitos::MEDIA kernelSize=9 se respeta"
+          }
+        ]
+      },
+      {
+        "path": "::validación barata (400, sin ocupar la GPU)",
+        "id": "afc901c6481e0136352a1b46c4232429",
+        "groups": [],
+        "checks": [
+          {
+            "path": "::validación barata (400, sin ocupar la GPU)::kernelSize par: 400 INVALID_PARAMETERS",
+            "id": "5e7addd2fa129c1baafca11f31767305",
+            "passes": 1,
+            "fails": 0,
+            "name": "kernelSize par: 400 INVALID_PARAMETERS"
+          },
+          {
+            "path": "::validación barata (400, sin ocupar la GPU)::filtro desconocido: 400 UNKNOWN_FILTER",
+            "id": "4ff016b82f9a4fee8aaa511154efb5cc",
+            "passes": 1,
+            "fails": 0,
+            "name": "filtro desconocido: 400 UNKNOWN_FILTER"
+          }
+        ],
+        "name": "validación barata (400, sin ocupar la GPU)"
+      },
+      {
+        "path": "::autenticación",
+        "id": "a48a89c146f90fa4747ef9676af12347",
+        "groups": [],
+        "checks": [
+          {
+            "name": "sin token: 401",
+            "path": "::autenticación::sin token: 401",
+            "id": "432fabaf3270320425e556d0fed01841",
+            "passes": 1,
+            "fails": 0
+          }
+        ],
+        "name": "autenticación"
+      }
+    ],
+    "checks": [],
+    "name": "",
+    "path": ""
+  },
+  "options": {
+    "summaryTrendStats": [
+      "avg",
+      "min",
+      "med",
+      "p(90)",
+      "p(95)",
+      "max",
+      "count"
+    ],
+    "summaryTimeUnit": "",
+    "noColor": true
+  },
+  "state": {
+    "testRunDurationMs": 18863.4535,
+    "isStdOutTTY": false,
+    "isStdErrTTY": false
+  },
+  "metrics": {
+    "http_req_waiting": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "min": 7.2233,
+        "med": 389.4417,
+        "p(90)": 2100.69444,
+        "p(95)": 2217.04472,
+        "max": 2727.0566,
+        "count": 25,
+        "avg": 749.5363840000002
+      }
+    },
+    "iterations": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 1,
+        "rate": 0.05301256209527063
+      }
+    },
+    "checks": {
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "rate": 1,
+        "passes": 89,
+        "fails": 0
+      }
+    },
+    "data_sent": {
+      "type": "counter",
+      "contains": "data",
+      "values": {
+        "count": 660482,
+        "rate": 35013.84303780853
+      }
+    },
+    "vus": {
+      "type": "gauge",
+      "contains": "default",
+      "values": {
+        "min": 1,
+        "max": 1,
+        "value": 1
+      }
+    },
+    "gpu_kernel_ms": {
+      "contains": "time",
+      "values": {
+        "avg": 0.6517999999999999,
+        "min": 0.1299,
+        "med": 0.2238,
+        "p(90)": 1.6333800000000005,
+        "p(95)": 1.9410899999999995,
+        "max": 2.2488,
+        "count": 7
+      },
+      "type": "trend"
+    },
+    "gpu_transfer_ms": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "min": 0.606,
+        "med": 0.6587,
+        "p(90)": 0.76704,
+        "p(95)": 0.8168699999999999,
+        "max": 0.8667,
+        "count": 7,
+        "avg": 0.6807714285714285
+      }
+    },
+    "http_req_receiving": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "min": 0,
+        "med": 0,
+        "p(90)": 0.9915600000000011,
+        "p(95)": 2.1405599999999967,
+        "max": 22.1674,
+        "count": 25,
+        "avg": 1.1182239999999999
+      }
+    },
+    "iteration_duration": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "p(95)": 18170.0216,
+        "max": 18170.0216,
+        "count": 1,
+        "avg": 18170.0216,
+        "min": 18170.0216,
+        "med": 18170.0216,
+        "p(90)": 18170.0216
+      }
+    },
+    "http_req_duration{phase:sustained,status:200}": {
+      "contains": "time",
+      "values": {
+        "count": 0,
+        "avg": 0,
+        "min": 0,
+        "med": 0,
+        "p(90)": 0,
+        "p(95)": 0,
+        "max": 0
+      },
+      "thresholds": {
+        "p(95)<15000": {
+          "ok": true
+        }
+      },
+      "type": "trend"
+    },
+    "job_contract_ok": {
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "passes": 7,
+        "fails": 0,
+        "rate": 1
+      },
+      "thresholds": {
+        "rate==1": {
+          "ok": true
+        }
+      }
+    },
+    "http_req_tls_handshaking": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "max": 29.6146,
+        "count": 25,
+        "avg": 1.184584,
+        "min": 0,
+        "med": 0,
+        "p(90)": 0,
+        "p(95)": 0
+      }
+    },
+    "http_req_sending": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "max": 0.5466,
+        "count": 25,
+        "avg": 0.10741600000000001,
+        "min": 0,
+        "med": 0,
+        "p(90)": 0.5362,
+        "p(95)": 0.54252
+      }
+    },
+    "checks{phase:smoke}": {
+      "contains": "default",
+      "values": {
+        "fails": 0,
+        "rate": 1,
+        "passes": 89
+      },
+      "thresholds": {
+        "rate==1": {
+          "ok": true
+        }
+      },
+      "type": "rate"
+    },
+    "jobs_unexpected": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "rate": 0,
+        "count": 0
+      },
+      "thresholds": {
+        "count==0": {
+          "ok": true
+        }
+      }
+    },
+    "http_req_duration{expected_response:true}": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "avg": 1091.756575,
+        "min": 19.5483,
+        "med": 424.84524999999996,
+        "p(90)": 2207.6862499999997,
+        "p(95)": 2349.7735249999996,
+        "max": 2727.0566,
+        "count": 16
+      }
+    },
+    "vus_max": {
+      "values": {
+        "value": 1,
+        "min": 1,
+        "max": 1
+      },
+      "type": "gauge",
+      "contains": "default"
+    },
+    "job_total_ms": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "p(90)": 2407.84,
+        "p(95)": 2556.2199999999993,
+        "max": 2704.6,
+        "count": 7,
+        "avg": 2044.7285714285715,
+        "min": 1599.5,
+        "med": 1954.6
+      }
+    },
+    "group_duration": {
+      "contains": "time",
+      "values": {
+        "max": 16174.0332,
+        "count": 4,
+        "avg": 4542.369850000001,
+        "min": 7.2233,
+        "med": 994.1114499999999,
+        "p(90)": 11911.389390000002,
+        "p(95)": 14042.711294999996
+      },
+      "type": "trend"
+    },
+    "http_reqs": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "rate": 1.3253140523817657,
+        "count": 25
+      }
+    },
+    "http_req_blocked": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "min": 0,
+        "med": 0,
+        "p(90)": 0.6489600000000014,
+        "p(95)": 1.4774399999999985,
+        "max": 53.3614,
+        "count": 25,
+        "avg": 2.2407760000000003
+      }
+    },
+    "http_req_connecting": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "max": 22.7114,
+        "count": 25,
+        "avg": 0.994348,
+        "min": 0,
+        "med": 0,
+        "p(90)": 0.6394200000000015,
+        "p(95)": 1.07842
+      }
+    },
+    "http_req_failed": {
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "rate": 0.36,
+        "passes": 9,
+        "fails": 16
+      }
+    },
+    "data_received": {
+      "contains": "data",
+      "values": {
+        "count": 39623,
+        "rate": 2100.5167479009083
+      },
+      "type": "counter"
+    },
+    "jobs_completed": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 7,
+        "rate": 0.3710879346668944
+      }
+    },
+    "gpu_queue_wait_ms": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "med": 0,
+        "p(90)": 0,
+        "p(95)": 0,
+        "max": 0,
+        "count": 7,
+        "avg": 0,
+        "min": 0
+      }
+    },
+    "http_req_duration": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "max": 2727.0566,
+        "count": 25,
+        "avg": 750.7620240000001,
+        "min": 7.2233,
+        "med": 389.9773,
+        "p(90)": 2100.69444,
+        "p(95)": 2217.482
+      }
+    }
+  },
+  "setup_data": {
+    "userA": {
+      "sub": "cae7b333-b63d-49ca-af7d-c7d20ce94761"
+    },
+    "userB": {
+      "sub": "5dbe290c-2f1b-4839-8810-500513f7dfca"
+    },
+    "filters": [
+      "MEDIA",
+      "NITIDEZ",
+      "LAPLACIANO",
+      "EXTRA_1",
+      "UPS_IDENTITY",
+      "EXTRA_2"
+    ]
+  }
+}

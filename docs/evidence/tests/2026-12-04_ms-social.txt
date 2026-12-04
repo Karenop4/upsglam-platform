@@ -1,0 +1,5 @@
+# ms-social — ./mvnw test (2026-12-04, JDK 27)
+-------------------------------------------------------------------------------
+Test set: ec.edu.ups.social.MsSocialApplicationTests
+-------------------------------------------------------------------------------
+Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.220 s -- in ec.edu.ups.social.MsSocialApplicationTests

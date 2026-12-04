@@ -1,0 +1,58 @@
+
+==========
+== CUDA ==
+==========
+
+CUDA Version 13.4.3
+
+Container image Copyright (c) 2016-2023, NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+
+This container image and its contents are governed by the NVIDIA Deep Learning Container License.
+By pulling and using the container, you accept the terms and conditions of this license:
+https://developer.nvidia.com/ngc/nvidia-deep-learning-container-license
+
+A copy of this license is made available in this container at /NGC-DL-CONTAINER-LICENSE for your convenience.
+
+ok
+test_all_kernels_compile (tests.test_gpu_kernels.GpuKernelTest.test_all_kernels_compile) ... ok
+test_cyber_neon_matches_reference (tests.test_gpu_kernels.GpuKernelTest.test_cyber_neon_matches_reference) ... ok
+test_laplacian_uniform_is_zero_and_matches_reference (tests.test_gpu_kernels.GpuKernelTest.test_laplacian_uniform_is_zero_and_matches_reference) ... ok
+test_mean_uniform_and_matches_reference (tests.test_gpu_kernels.GpuKernelTest.test_mean_uniform_and_matches_reference) ... ok
+test_metrics_are_real_and_consistent (tests.test_gpu_kernels.GpuKernelTest.test_metrics_are_real_and_consistent) ... ok
+test_pixel_art_known_result (tests.test_gpu_kernels.GpuKernelTest.test_pixel_art_known_result) ... ok
+test_pixel_art_matches_reference_exactly (tests.test_gpu_kernels.GpuKernelTest.test_pixel_art_matches_reference_exactly) ... ok
+test_pixel_art_resolution_is_relative_to_image (tests.test_gpu_kernels.GpuKernelTest.test_pixel_art_resolution_is_relative_to_image) ... ok
+test_sharpen_uniform_and_matches_reference (tests.test_gpu_kernels.GpuKernelTest.test_sharpen_uniform_and_matches_reference) ... ok
+test_ups_black_image_is_mostly_ink (tests.test_gpu_kernels.GpuKernelTest.test_ups_black_image_is_mostly_ink) ... ok
+test_ups_logo_region_and_blend_rule (tests.test_gpu_kernels.GpuKernelTest.test_ups_logo_region_and_blend_rule)
+test_ups_white_image_is_paper (tests.test_gpu_kernels.GpuKernelTest.test_ups_white_image_is_paper) ... ok
+test_catalog_is_serializable (tests.test_filter_registry.FilterRegistryTest.test_catalog_is_serializable) ... ok
+test_defaults_are_applied (tests.test_filter_registry.FilterRegistryTest.test_defaults_are_applied) ... ok
+test_every_kernel_matches_fixed_signature (tests.test_filter_registry.FilterRegistryTest.test_every_kernel_matches_fixed_signature) ... ok
+test_rejects_out_of_range_and_even_sizes (tests.test_filter_registry.FilterRegistryTest.test_rejects_out_of_range_and_even_sizes) ... ok
+test_rejects_unknown_filter (tests.test_filter_registry.FilterRegistryTest.test_rejects_unknown_filter) ... ok
+test_rejects_unsupported_parameter (tests.test_filter_registry.FilterRegistryTest.test_rejects_unsupported_parameter) ... ok
+test_six_filters_registered (tests.test_filter_registry.FilterRegistryTest.test_six_filters_registered) ... ok
+test_valid_explicit_parameters (tests.test_filter_registry.FilterRegistryTest.test_valid_explicit_parameters) ... ok
+test_cancelled_waiter_returns_permit (tests.test_concurrency_manager.ConcurrencyManagerTest.test_cancelled_waiter_returns_permit) ... ok
+test_limits_parallelism_and_keeps_fifo_order (tests.test_concurrency_manager.ConcurrencyManagerTest.test_limits_parallelism_and_keeps_fifo_order) ... ok
+test_measures_queue_wait (tests.test_concurrency_manager.ConcurrencyManagerTest.test_measures_queue_wait) ... ok
+test_queue_timeout_does_not_leak_permits (tests.test_concurrency_manager.ConcurrencyManagerTest.test_queue_timeout_does_not_leak_permits) ... ok
+test_rejects_when_queue_is_full (tests.test_concurrency_manager.ConcurrencyManagerTest.test_rejects_when_queue_is_full) ... ok
+test_decodes_to_rgb_uint8 (tests.test_image_io.ImageIOAdapterTest.test_decodes_to_rgb_uint8) ... ok
+test_png_roundtrip_is_lossless (tests.test_image_io.ImageIOAdapterTest.test_png_roundtrip_is_lossless) ... ok
+test_rejects_too_large_dimensions (tests.test_image_io.ImageIOAdapterTest.test_rejects_too_large_dimensions) ... ok
+test_rejects_truncated_image (tests.test_image_io.ImageIOAdapterTest.test_rejects_truncated_image) ... ok
+test_detects_real_formats (tests.test_image_io.ValidatorsTest.test_detects_real_formats) ... ok
+test_file_size (tests.test_image_io.ValidatorsTest.test_file_size) ... ok
+test_rejects_non_images (tests.test_image_io.ValidatorsTest.test_rejects_non_images) ... ok
+test_request_id (tests.test_image_io.ValidatorsTest.test_request_id) ... ok
+test_evicts_oldest_when_full (tests.test_temp_result_store.TempResultStoreTest.test_evicts_oldest_when_full) ... RESULT_EVICTED request_id=a reason=capacity
+ok
+test_expires_after_ttl (tests.test_temp_result_store.TempResultStoreTest.test_expires_after_ttl) ... ok
+test_put_get_delete (tests.test_temp_result_store.TempResultStoreTest.test_put_get_delete) ... ok
+
+----------------------------------------------------------------------
+Ran 37 tests in 3.545s
+
+OK

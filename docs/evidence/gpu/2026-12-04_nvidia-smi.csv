@@ -1,0 +1,3 @@
+name, driver_version, memory.total [MiB], compute_cap, pci.bus_id
+NVIDIA GeForce RTX 3050 Laptop GPU, 621.24, 4096 MiB, 8.6, 00000000:01:00.0
+PyCUDA 2026.1 | CUDA driver 13050 | devices 1
