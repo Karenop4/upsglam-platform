@@ -26,9 +26,12 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Executors;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,6 +42,10 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
+import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Flux;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class ApiGatewayApplicationTests {
@@ -48,13 +55,25 @@ class ApiGatewayApplicationTests {
     private static final ECKey SIGNING_KEY;
     private static final HttpServer FAKE_UPSTREAM;
     private static final int CLOSED_PORT;
+    private static final long SLOW_UPSTREAM_MS = 1500;
 
     static {
         try {
             SIGNING_KEY = new ECKeyGenerator(Curve.P_256).keyID("test-kid").generate();
             FAKE_UPSTREAM = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
             String jwks = new JWKSet(SIGNING_KEY.toPublicJWK()).toString();
+            // Pool propio: el executor por defecto atiende una petición a la vez
+            // y serializaría la prueba de concurrencia.
+            FAKE_UPSTREAM.setExecutor(Executors.newFixedThreadPool(64));
             FAKE_UPSTREAM.createContext("/jwks", ex -> respond(ex, jwks));
+            FAKE_UPSTREAM.createContext("/social/slow", ex -> {
+                try {
+                    Thread.sleep(SLOW_UPSTREAM_MS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                respond(ex, "{\"slow\":true}");
+            });
             FAKE_UPSTREAM.createContext("/", ex -> {
                 String userId = ex.getRequestHeaders().getFirst("X-User-Id");
                 boolean hasAuth = ex.getRequestHeaders().containsKey(HttpHeaders.AUTHORIZATION);
@@ -109,6 +128,28 @@ class ApiGatewayApplicationTests {
     void otherActuatorEndpointsAreNotExposed() {
         client.get().uri("/actuator/env").header(HttpHeaders.AUTHORIZATION, bearer(validEs256(user())))
                 .exchange().expectStatus().isForbidden();
+    }
+
+    // ----------------------------------------------------------- concurrencia
+
+    /**
+     * El Gateway no debe limitar la concurrencia por su cuenta: la contrapresión
+     * es responsabilidad de ms-gpu-pycuda (cola acotada + 429). El bulkhead que
+     * Spring Cloud CircuitBreaker activa por defecto (25 llamadas) devolvía 503
+     * a las ráfagas y además abría el circuit breaker para todos los usuarios.
+     */
+    @Test
+    void burstAboveDefaultBulkheadLimitIsNotRejectedByGateway() {
+        int burst = 40;
+        WebClient webClient = WebClient.create("http://localhost:" + environment.getProperty("local.server.port"));
+        String auth = bearer(validEs256(user()));
+        List<Integer> statuses = Flux.range(0, burst)
+                .flatMap(i -> webClient.get().uri("/api/v1/social/slow")
+                        .header(HttpHeaders.AUTHORIZATION, auth)
+                        .exchangeToMono(r -> r.releaseBody().thenReturn(r.statusCode().value())), burst)
+                .collectList()
+                .block(Duration.ofSeconds(30));
+        assertThat(statuses).hasSize(burst).containsOnly(200);
     }
 
     // ---------------------------------------------------------- autenticación
