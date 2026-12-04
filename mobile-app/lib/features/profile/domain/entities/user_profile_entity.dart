@@ -4,6 +4,9 @@ class UserProfileEntity {
   final String username;
   final String? bio;
   final String? avatarUrl;
+  final int followersCount;
+  final int followingCount;
+  final bool followedByMe;
   final DateTime createdAt;
   final DateTime? updatedAt;
 
@@ -12,6 +15,9 @@ class UserProfileEntity {
     required this.username,
     this.bio,
     this.avatarUrl,
+    this.followersCount = 0,
+    this.followingCount = 0,
+    this.followedByMe = false,
     required this.createdAt,
     this.updatedAt,
   });
@@ -20,6 +26,9 @@ class UserProfileEntity {
     String? username,
     String? bio,
     String? avatarUrl,
+    int? followersCount,
+    int? followingCount,
+    bool? followedByMe,
     DateTime? updatedAt,
   }) {
     return UserProfileEntity(
@@ -27,6 +36,9 @@ class UserProfileEntity {
       username: username ?? this.username,
       bio: bio ?? this.bio,
       avatarUrl: avatarUrl ?? this.avatarUrl,
+      followersCount: followersCount ?? this.followersCount,
+      followingCount: followingCount ?? this.followingCount,
+      followedByMe: followedByMe ?? this.followedByMe,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );

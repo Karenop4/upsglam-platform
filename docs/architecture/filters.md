@@ -46,19 +46,19 @@ extern "C" __global__ void <function_name>(
 
 ## Descripción de cada filtro
 
-1. **`MEDIA`**: suavizado por promedio aritmético en una ventana $(2r+1)\times(2r+1)$.
-2. **`NITIDEZ`**: realce de altas frecuencias ponderado por `intensity`.
-3. **`LAPLACIANO`**: operador diferencial de segundo orden $\nabla^2 I$ para detectar bordes en todas las direcciones.
+1. **`MEDIA`** (implementado, color RGB): suavizado por promedio aritmético por canal en una ventana $(2r+1)\times(2r+1)$ con $r = \lfloor\text{kernelSize}/2\rfloor$, bordes *clamp-to-edge*, acumulación `float32` y salida redondeada (`__float2int_rn`) y saturada a $[0, 255]$. Resultado conocido: cualquier imagen uniforme $(R, G, B)$ permanece exacta.
+2. **`NITIDEZ`** (implementado, color RGB): realce de altas frecuencias por canal con máscara 3×3 parametrizada por `intensity` ($\alpha$): centro $1 + 4\alpha$, vecinos ortogonales $-\alpha$ (suma de pesos $= 1$, preserva el brillo en zonas uniformes). Bordes *clamp-to-edge*, `float32`, saturación $[0, 255]$.
+3. **`LAPLACIANO`** (implementado, color RGB): operador diferencial 3×3 8-conectado ($8\cdot I_c - \sum_{i=1}^{8} I_i$) por canal tomando $| \nabla^2 I |$ con `fabsf` para conservar contornos cromáticos. Bordes *clamp-to-edge*, `float32`, saturación $[0, 255]$. Resultado conocido: imagen uniforme $\rightarrow 0$ en todos los píxeles.
 4. **`UPS_IDENTITY`**, Semitono UPS (implementado). Efecto institucional obligatorio: transformación geométrica y de color, más composición. **No es una convolución.**
    - **Semitono (un hilo por píxel):**
      - Se rota la grilla 45°: $u = (x+y)/\sqrt2$, $v = (y-x)/\sqrt2$, con celdas de $S$ = `kernelSize` px.
      - En el centro de cada celda se mide la luminancia media 3×3, $Y = 0.299R + 0.587G + 0.114B$, y la oscuridad $k = 1 - Y/255$.
      - Radio del punto: $r = 0.59\,S\,\sqrt{k}$, de modo que el área del punto es proporcional a la oscuridad.
      - Cobertura con antialiasing: $\mathrm{cov} = \mathrm{clamp}(r + 0.5 - d, 0, 1)\cdot\min(1, 2r)$.
-     - Color: $	ext{papel} + \mathrm{cov}\cdot(	ext{tinta} - 	ext{papel})$, con tinta = Azul UPS `#002855` y papel = 28 % Dorado UPS `#F2A900` + 72 % blanco.
+     - Color: $\text{papel} + \mathrm{cov}\cdot(\text{tinta} - \text{papel})$, con tinta = Azul UPS `#002855` y papel = 28 % Dorado UPS `#F2A900` + 72 % blanco.
    - **Placa institucional con el logo** (esquina inferior derecha):
      - La caja del logo mide el 30 % del ancho, con el alto según la proporción del logo. La placa agrega un margen interno del 6 % y queda a un margen exterior del 3 % del lado menor.
-     - Composición: placa $= 	ext{papel} + (A/255)\,(	ext{logo} - 	ext{papel})$, con el logo RGBA muestreado de forma **bilineal en la GPU**. Luego salida $= c + 	ext{intensity}\cdot(	ext{placa} - c)$.
+     - Composición: placa $= \text{papel} + (A/255)\,(\text{logo} - \text{papel})$, con el logo RGBA muestreado de forma **bilineal en la GPU**. Luego salida $= c + \text{intensity}\cdot(\text{placa} - c)$.
      - La placa de papel hace que el logo azul contraste con los puntos azules. Fuera de la placa la salida no cambia.
    - **Bordes:** clamp-to-edge al muestrear el centro de las celdas del borde.
    - **Tipos:** float32 en coordenadas y mezcla; la salida se satura y se redondea.
@@ -66,9 +66,9 @@ extern "C" __global__ void <function_name>(
      - Imagen blanca con opacidad 0: todo papel, $(251, 231, 184)$.
      - Imagen negra: más del 75 % de los píxeles son tinta exacta, $(0, 40, 85)$.
      - Con un logo rojo opaco y opacidad 0.5: solo cambia la placa calculada, y lo hace según la regla de mezcla (±1).
-5. **`EXTRA_1`**: operador no lineal que calcula la magnitud del gradiente de Sobel, $G = \sqrt{G_x^2 + G_y^2}$. No es una máscara lineal única, sino la combinación cuadrática de dos derivadas direccionales.
+5. **`EXTRA_1`** (implementado, color RGB): operador no lineal de Sobel 3×3 por canal que calcula $G = \text{intensity}\cdot\sqrt{G_x^2 + G_y^2}$ con bordes *clamp-to-edge*, `float32`, redondeo y saturación $[0, 255]$. Resultado conocido: imagen uniforme $\rightarrow 0$; escalón vertical $[0 \mid (20, 30, 40)]$ con `intensity = 1.0` produce $(80, 120, 160)$ en la frontera.
 6. **`EXTRA_2`**, Pixel Art / mosaico (implementado). Reducción por bloque más cuantización de color. **No es una convolución.**
-   - **Tamaño de celda relativo a la imagen:** $S = \lceil \max(W,H) / N ceil$, con $N$ = `kernelSize` = número de bloques en el lado largo. Por ejemplo, una foto de 4000×3000 con $N = 80$ (el valor por defecto) da celdas de 50 px y 80×60 bloques. Así el efecto se ve igual en cualquier resolución.
+   - **Tamaño de celda relativo a la imagen:** $S = \lceil \max(W,H) / N \rceil$, con $N$ = `kernelSize` = número de bloques en el lado largo. Por ejemplo, una foto de 4000×3000 con $N = 80$ (el valor por defecto) da celdas de 50 px y 80×60 bloques. Así el efecto se ve igual en cualquier resolución.
    - **Distribución del trabajo:**
      - Un bloque CUDA de 16×16 = 256 hilos por celda, con grid = (⌈W/S⌉, ⌈H/S⌉, 1).
      - Como $S$ puede superar 16, cada hilo recorre la celda con paso 16 en x e y. Los hilos de un warp leen píxeles consecutivos, así que el acceso es coalescido. Cada hilo acumula una suma parcial en registros.
@@ -78,10 +78,7 @@ extern "C" __global__ void <function_name>(
      - Cada píxel se lee y se escribe una sola vez.
    - **Cuantización a 16 niveles por canal** (4096 colores, la "paleta de 12 bits" de las computadoras retro). Conserva los tonos con el escalonado del pixel art. En aritmética entera exacta:
 
-     $	ext{nivel} = \lfloor(30\,\Sigma + 255\,n)/(510\,n)floor$ y salida $= 17\cdot	ext{nivel} \in \{0, 17, …, 255\}$. Las sumas son `long long`.
+     $\text{nivel} = \lfloor(30\,\Sigma + 255\,n)/(510\,n)\rfloor$ y salida $= 17\cdot\text{nivel} \in \{0, 17, …, 255\}$. Las sumas son `long long`.
    - **Bordes:** las celdas incompletas del borde promedian solo sus $n$ píxeles reales.
    - **Resultado conocido:** una imagen uniforme de valor 100 da 102.
    - **Validación:** igualdad **exacta** con una referencia NumPy en 6 casos: 1×1, 17×33, 64×50, 300×257, 1280×720 (celdas de 40 px, mayores que el bloque) y 333×1000. Ver `tests/test_gpu_kernels.py`.
-
-> Pendiente por kernel (cada responsable): coeficientes, tratamiento de bordes,
-> tipos numéricos/saturación y la prueba con entrada pequeña de resultado conocido.

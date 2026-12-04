@@ -48,3 +48,16 @@ final class CommentDeletedEvent extends FeedRealtimeEvent {
 
   const CommentDeletedEvent({required this.commentId, this.postId});
 }
+
+final class StoryInsertedEvent extends FeedRealtimeEvent {
+  final String storyId;
+  final String? userId;
+
+  const StoryInsertedEvent({required this.storyId, this.userId});
+}
+
+final class StoryDeletedEvent extends FeedRealtimeEvent {
+  final String storyId;
+
+  const StoryDeletedEvent({required this.storyId});
+}

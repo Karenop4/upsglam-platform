@@ -12,7 +12,23 @@ public record UserProfile(
         String username,
         String bio,
         String avatarUrl,
+        int followersCount,
+        int followingCount,
+        boolean followedByMe,
         OffsetDateTime createdAt,
         OffsetDateTime updatedAt
 ) {
+    public UserProfile withFollowedByMe(boolean followed) {
+        return new UserProfile(
+                id,
+                username,
+                bio,
+                avatarUrl,
+                followersCount,
+                followingCount,
+                followed,
+                createdAt,
+                updatedAt
+        );
+    }
 }

@@ -36,6 +36,8 @@ import reactor.core.publisher.Mono;
 class MsSocialApplicationTests {
 
     private static final UUID USER_ID = UUID.fromString("11111111-1111-1111-1111-111111111111");
+    private static final UUID OTHER_USER_ID = UUID.fromString("55555555-5555-5555-5555-555555555555");
+    private static final UUID STORY_ID = UUID.fromString("66666666-6666-6666-6666-666666666666");
     private static final UUID POST_ID = UUID.fromString("22222222-2222-2222-2222-222222222222");
     private static final UUID OTHER_POST_ID = UUID.fromString("33333333-3333-3333-3333-333333333333");
     private static final UUID COMMENT_ID = UUID.fromString("44444444-4444-4444-4444-444444444444");
@@ -81,16 +83,48 @@ class MsSocialApplicationTests {
             HttpMethod method = request.method();
 
             if (path.endsWith("/profiles") && method == HttpMethod.GET) {
+                UUID targetId = query.contains(OTHER_USER_ID.toString()) ? OTHER_USER_ID : USER_ID;
                 return jsonResponse(HttpStatus.OK, """
                         [{
                           "id": "%s",
                           "username": "camila_foto",
                           "bio": "Amante de la fotografía nocturna",
                           "avatar_url": "https://cdn.example.com/avatar.jpg",
+                          "followers_count": 3,
+                          "following_count": 2,
                           "created_at": "2026-11-29T10:00:00Z",
                           "updated_at": "2026-11-29T10:00:00Z"
                         }]
-                        """.formatted(USER_ID));
+                        """.formatted(targetId));
+            }
+
+            if (path.endsWith("/follows") && method == HttpMethod.POST) {
+                return Mono.just(ClientResponse.create(HttpStatus.CREATED).build());
+            }
+
+            if (path.endsWith("/follows") && method == HttpMethod.DELETE) {
+                return Mono.just(ClientResponse.create(HttpStatus.NO_CONTENT).build());
+            }
+
+            if (path.endsWith("/follows") && method == HttpMethod.GET) {
+                return jsonResponse(HttpStatus.OK, """
+                        [{"following_id": "%s"}]
+                        """.formatted(OTHER_USER_ID));
+            }
+
+            if (path.endsWith("/stories") && method == HttpMethod.GET) {
+                return jsonResponse(HttpStatus.OK, """
+                        [{
+                          "id": "%s",
+                          "user_id": "%s",
+                          "processing_request_id": null,
+                          "image_url": "https://cdn.example.com/story.jpg",
+                          "caption": "Historia de seguido",
+                          "created_at": "2026-11-29T12:00:00Z",
+                          "expires_at": "2026-11-30T12:00:00Z",
+                          "profiles": {"username": "mateo", "avatar_url": null}
+                        }]
+                        """.formatted(STORY_ID, OTHER_USER_ID));
             }
 
             if (path.endsWith("/posts") && method == HttpMethod.GET && query.contains("id=eq." + OTHER_POST_ID)) {
@@ -255,5 +289,49 @@ class MsSocialApplicationTests {
                 .header(HttpHeaders.AUTHORIZATION, BEARER)
                 .exchange()
                 .expectStatus().isNoContent();
+    }
+
+    @Test
+    void followSelfReturns400BadRequest() {
+        webTestClient.post()
+                .uri("/social/profile/{profileId}/follow", USER_ID)
+                .header("X-User-Id", USER_ID.toString())
+                .header(HttpHeaders.AUTHORIZATION, BEARER)
+                .exchange()
+                .expectStatus().isBadRequest();
+    }
+
+    @Test
+    void followAndUnfollowOtherProfileSucceed() {
+        webTestClient.post()
+                .uri("/social/profile/{profileId}/follow", OTHER_USER_ID)
+                .header("X-User-Id", USER_ID.toString())
+                .header(HttpHeaders.AUTHORIZATION, BEARER)
+                .exchange()
+                .expectStatus().isNoContent();
+
+        webTestClient.delete()
+                .uri("/social/profile/{profileId}/follow", OTHER_USER_ID)
+                .header("X-User-Id", USER_ID.toString())
+                .header(HttpHeaders.AUTHORIZATION, BEARER)
+                .exchange()
+                .expectStatus().isNoContent();
+    }
+
+    @Test
+    void getStoriesFiltersBySelfAndFollowedUsers() {
+        webTestClient.get()
+                .uri("/social/stories")
+                .header("X-User-Id", USER_ID.toString())
+                .header(HttpHeaders.AUTHORIZATION, BEARER)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$[0].id").isEqualTo(STORY_ID.toString())
+                .jsonPath("$[0].authorUsername").isEqualTo("mateo");
+
+        assertThat(stubRouter.lastRequest.get().url().getQuery())
+                .contains(USER_ID.toString())
+                .contains(OTHER_USER_ID.toString());
     }
 }

@@ -6,6 +6,7 @@ import '../../features/feed/presentation/pages/feed_page.dart';
 import '../../features/profile/domain/repositories/profile_repository.dart';
 import '../../features/profile/presentation/pages/profile_page.dart';
 import '../../features/profile/presentation/pages/search_profiles_page.dart';
+import '../../features/studio/domain/repositories/processing_repository.dart';
 import '../config/api_config.dart';
 import '../theme/app_theme.dart';
 
@@ -16,6 +17,7 @@ class HomeShell extends StatefulWidget {
   final String currentUserId;
   final FeedRepository feedRepository;
   final ProfileRepository profileRepository;
+  final ProcessingRepository processingRepository;
   final AuthRepository authRepository;
   final ApiConfig apiConfig;
 
@@ -24,6 +26,7 @@ class HomeShell extends StatefulWidget {
     required this.currentUserId,
     required this.feedRepository,
     required this.profileRepository,
+    required this.processingRepository,
     required this.authRepository,
     required this.apiConfig,
   });
@@ -33,8 +36,13 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
+  final _storiesSyncTrigger = ValueNotifier<int>(0);
   int _currentIndex = 0;
   late final List<Widget> _pages;
+
+  void _notifySocialChanged() {
+    _storiesSyncTrigger.value++;
+  }
 
   @override
   void initState() {
@@ -43,23 +51,35 @@ class _HomeShellState extends State<HomeShell> {
       FeedPage(
         feedRepository: widget.feedRepository,
         profileRepository: widget.profileRepository,
+        processingRepository: widget.processingRepository,
         currentUserId: widget.currentUserId,
         apiConfig: widget.apiConfig,
+        storiesRefreshListenable: _storiesSyncTrigger,
       ),
       SearchProfilesPage(
         currentUserId: widget.currentUserId,
         profileRepository: widget.profileRepository,
         feedRepository: widget.feedRepository,
+        processingRepository: widget.processingRepository,
+        onSocialChanged: _notifySocialChanged,
       ),
       ProfilePage(
         profileId: widget.currentUserId,
         currentUserId: widget.currentUserId,
         profileRepository: widget.profileRepository,
         feedRepository: widget.feedRepository,
+        processingRepository: widget.processingRepository,
         authRepository: widget.authRepository,
         apiConfig: widget.apiConfig,
+        onSocialChanged: _notifySocialChanged,
       ),
     ];
+  }
+
+  @override
+  void dispose() {
+    _storiesSyncTrigger.dispose();
+    super.dispose();
   }
 
   @override

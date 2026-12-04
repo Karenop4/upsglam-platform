@@ -49,6 +49,77 @@ def pixel_art_reference(img: np.ndarray, cells_long_side: int) -> np.ndarray:
     return out
 
 
+def mean_reference(img: np.ndarray, radius: int) -> np.ndarray:
+    padded = np.pad(img.astype(np.float32), ((radius, radius), (radius, radius), (0, 0)), mode="edge")
+    h, w, c = img.shape
+    acc = np.zeros((h, w, c), dtype=np.float32)
+    side = 2 * radius + 1
+    for dy in range(side):
+        for dx in range(side):
+            acc += padded[dy:dy + h, dx:dx + w]
+    return np.rint(np.clip(acc / float(side * side), 0.0, 255.0)).astype(np.uint8)
+
+
+def sharpen_reference(img: np.ndarray, intensity: float) -> np.ndarray:
+    p = np.pad(img.astype(np.float32), ((1, 1), (1, 1), (0, 0)), mode="edge")
+    h, w, _ = img.shape
+    center = p[1:1 + h, 1:1 + w]
+    neighbors = p[1:1 + h, 0:w] + p[1:1 + h, 2:2 + w] + p[0:h, 1:1 + w] + p[2:2 + h, 1:1 + w]
+    res = (1.0 + 4.0 * intensity) * center - intensity * neighbors
+    return np.rint(np.clip(res, 0.0, 255.0)).astype(np.uint8)
+
+
+def laplacian_reference(img: np.ndarray, intensity: float = 1.0) -> np.ndarray:
+    p = np.pad(img.astype(np.float32), ((1, 1), (1, 1), (0, 0)), mode="edge")
+    h, w, _ = img.shape
+    center = p[1:1 + h, 1:1 + w]
+    total = np.zeros_like(center)
+    for dy in range(3):
+        for dx in range(3):
+            if dy == 1 and dx == 1:
+                continue
+            total += p[dy:dy + h, dx:dx + w]
+    res = intensity * np.abs(8.0 * center - total)
+    return np.rint(np.clip(res, 0.0, 255.0)).astype(np.uint8)
+
+
+def cyber_neon_reference(img: np.ndarray, shift_px: int, intensity: float) -> np.ndarray:
+    h, w, _ = img.shape
+    xs = np.arange(w)
+    xr = np.clip(xs + shift_px, 0, w - 1)
+    xb = np.clip(xs - shift_px, 0, w - 1)
+    scan = np.where((np.arange(h) & 3) == 0, 0.88, 1.0).astype(np.float32)[:, None]
+
+    base_r = img[:, xr, 0].astype(np.float32) * 0.72 * scan
+    base_g = img[:, :, 1].astype(np.float32) * 0.56 * scan
+    base_b = img[:, xb, 2].astype(np.float32) * 0.88 * scan
+
+    luma = (
+        0.299 * img[:, :, 0].astype(np.float32)
+        + 0.587 * img[:, :, 1].astype(np.float32)
+        + 0.114 * img[:, :, 2].astype(np.float32)
+    )
+    p = np.pad(luma, ((1, 1), (1, 1)), mode="edge")
+    tl, tc, tr = p[0:h, 0:w], p[0:h, 1:1 + w], p[0:h, 2:2 + w]
+    ml, mr = p[1:1 + h, 0:w], p[1:1 + h, 2:2 + w]
+    bl, bc, br = p[2:2 + h, 0:w], p[2:2 + h, 1:1 + w], p[2:2 + h, 2:2 + w]
+    gx = (-tl + tr) + (-2.0 * ml + 2.0 * mr) + (-bl + br)
+    gy = (-tl - 2.0 * tc - tr) + (bl + 2.0 * bc + br)
+    edge = np.minimum(np.sqrt(gx * gx + gy * gy) / 255.0, 1.5) * intensity
+
+    t = 0.5 + 0.5 * np.sin(np.arctan2(gy, gx) + xs.astype(np.float32)[None, :] * 0.01)
+    neon_r = t * 255.0
+    neon_g = (1.0 - t) * 245.0 + t * 40.0
+    neon_b = (1.0 - t) * 255.0 + t * 210.0
+
+    out = np.stack([
+        base_r + edge * neon_r,
+        base_g + edge * neon_g,
+        base_b + edge * neon_b,
+    ], axis=-1)
+    return np.rint(np.clip(out, 0.0, 255.0)).astype(np.uint8)
+
+
 def make_executor(assets_dir=None, codes=None):
     settings = Settings.from_env()
     ex = PyCudaKernelExecutor(_CTX, settings.kernels_dir, Path(assets_dir) if assets_dir else settings.assets_dir)
@@ -139,6 +210,58 @@ class GpuKernelTest(unittest.TestCase):
         self.assertGreater(m.kernel_time_ms, 0)
         self.assertGreater(m.transfer_time_ms, 0)
         self.assertTrue(m.device_name)
+
+    # -------------------------------------------------------------- MEDIA
+    def test_mean_uniform_and_matches_reference(self):
+        uniform = np.full((24, 32, 3), [40, 120, 210], dtype=np.uint8)
+        out_u, _ = self.run_filter("MEDIA", uniform, kernel_size=5)
+        np.testing.assert_array_equal(out_u, uniform)
+
+        rng = np.random.default_rng(11)
+        for shape, k in (((1, 1, 3), 3), ((19, 27, 3), 5), ((64, 80, 3), 9)):
+            with self.subTest(shape=shape, k=k):
+                img = rng.integers(0, 256, shape, dtype=np.uint8)
+                out, _ = self.run_filter("MEDIA", img, kernel_size=k)
+                ref = mean_reference(img, k // 2)
+                self.assertLessEqual(np.abs(out.astype(int) - ref.astype(int)).max(), 1)
+
+    # ------------------------------------------------------------ NITIDEZ
+    def test_sharpen_uniform_and_matches_reference(self):
+        uniform = np.full((20, 20, 3), [80, 140, 200], dtype=np.uint8)
+        out_u, _ = self.run_filter("NITIDEZ", uniform, intensity=1.5)
+        np.testing.assert_array_equal(out_u, uniform)
+
+        rng = np.random.default_rng(12)
+        img = rng.integers(0, 256, (45, 63, 3), dtype=np.uint8)
+        for intensity in (0.5, 1.0, 2.5):
+            with self.subTest(intensity=intensity):
+                out, _ = self.run_filter("NITIDEZ", img, intensity=intensity)
+                ref = sharpen_reference(img, intensity)
+                self.assertLessEqual(np.abs(out.astype(int) - ref.astype(int)).max(), 1)
+
+    # --------------------------------------------------------- LAPLACIANO
+    def test_laplacian_uniform_is_zero_and_matches_reference(self):
+        uniform = np.full((20, 20, 3), 123, dtype=np.uint8)
+        out_u, _ = self.run_filter("LAPLACIANO", uniform)
+        self.assertTrue((out_u == 0).all())
+
+        rng = np.random.default_rng(13)
+        img = rng.integers(0, 256, (37, 51, 3), dtype=np.uint8)
+        out, _ = self.run_filter("LAPLACIANO", img)
+        ref = laplacian_reference(img)
+        np.testing.assert_array_equal(out, ref)
+
+    # ------------------------------------------------------------ EXTRA_1
+    def test_cyber_neon_matches_reference(self):
+        rng = np.random.default_rng(14)
+        img = rng.integers(0, 256, (41, 55, 3), dtype=np.uint8)
+        for shift_px, intensity in ((4, 0.6), (10, 1.0), (20, 2.2)):
+            with self.subTest(shift_px=shift_px, intensity=intensity):
+                out, _ = self.run_filter(
+                    "EXTRA_1", img, kernel_size=shift_px, intensity=intensity
+                )
+                ref = cyber_neon_reference(img, shift_px, intensity)
+                self.assertLessEqual(np.abs(out.astype(int) - ref.astype(int)).max(), 1)
 
 
 @unittest.skipUnless(GPU_OK, "Requiere GPU NVIDIA + PyCUDA")

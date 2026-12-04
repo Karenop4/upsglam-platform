@@ -13,11 +13,23 @@ public record PostgrestProfileDto(
         String username,
         String bio,
         @JsonProperty("avatar_url") String avatarUrl,
+        @JsonProperty("followers_count") Integer followersCount,
+        @JsonProperty("following_count") Integer followingCount,
         @JsonProperty("created_at") OffsetDateTime createdAt,
         @JsonProperty("updated_at") OffsetDateTime updatedAt
 ) {
     public UserProfile toDomain() {
-        return new UserProfile(id, username, bio, avatarUrl, createdAt, updatedAt);
+        return new UserProfile(
+                id,
+                username,
+                bio,
+                avatarUrl,
+                followersCount != null ? followersCount : 0,
+                followingCount != null ? followingCount : 0,
+                false,
+                createdAt,
+                updatedAt
+        );
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)

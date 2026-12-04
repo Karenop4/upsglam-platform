@@ -4,6 +4,7 @@ import '../../../../core/media/media_storage_service.dart';
 import '../../domain/entities/comment_entity.dart';
 import '../../domain/entities/feed_realtime_event.dart';
 import '../../domain/entities/post_entity.dart';
+import '../../domain/entities/story_entity.dart';
 import '../../domain/repositories/feed_repository.dart';
 import '../datasources/social_realtime_datasource.dart';
 import '../datasources/social_remote_datasource.dart';
@@ -38,17 +39,31 @@ class FeedRepositoryImpl implements FeedRepository {
   @override
   Future<PostEntity> createPost({
     required String userId,
-    required Uint8List imageBytes,
-    required String fileExtension,
+    Uint8List? imageBytes,
+    String fileExtension = 'jpg',
+    String? preUploadedImageUrl,
+    String? processingRequestId,
     String? caption,
   }) async {
-    final imageUrl = await mediaStorageService.uploadImage(
-      userId: userId,
-      folder: 'posts',
-      bytes: imageBytes,
-      fileExtension: fileExtension,
+    final String imageUrl;
+    if (preUploadedImageUrl != null && preUploadedImageUrl.trim().isNotEmpty) {
+      imageUrl = preUploadedImageUrl.trim();
+    } else if (imageBytes != null) {
+      imageUrl = await mediaStorageService.uploadImage(
+        userId: userId,
+        folder: 'posts',
+        bytes: imageBytes,
+        fileExtension: fileExtension,
+      );
+    } else {
+      throw ArgumentError('Se requiere imageBytes o preUploadedImageUrl');
+    }
+
+    return remoteDatasource.createPost(
+      imageUrl: imageUrl,
+      processingRequestId: processingRequestId,
+      caption: caption,
     );
-    return remoteDatasource.createPost(imageUrl: imageUrl, caption: caption);
   }
 
   @override
@@ -85,6 +100,46 @@ class FeedRepositoryImpl implements FeedRepository {
   @override
   Future<void> deleteComment(String commentId) {
     return remoteDatasource.deleteComment(commentId);
+  }
+
+  @override
+  Future<List<StoryEntity>> getActiveStories({int limit = 50}) {
+    return remoteDatasource.getActiveStories(limit: limit);
+  }
+
+  @override
+  Future<StoryEntity> createStory({
+    required String userId,
+    Uint8List? imageBytes,
+    String fileExtension = 'jpg',
+    String? preUploadedImageUrl,
+    String? processingRequestId,
+    String? caption,
+  }) async {
+    final String imageUrl;
+    if (preUploadedImageUrl != null && preUploadedImageUrl.trim().isNotEmpty) {
+      imageUrl = preUploadedImageUrl.trim();
+    } else if (imageBytes != null) {
+      imageUrl = await mediaStorageService.uploadImage(
+        userId: userId,
+        folder: 'stories',
+        bytes: imageBytes,
+        fileExtension: fileExtension,
+      );
+    } else {
+      throw ArgumentError('Se requiere imageBytes o preUploadedImageUrl');
+    }
+
+    return remoteDatasource.createStory(
+      imageUrl: imageUrl,
+      processingRequestId: processingRequestId,
+      caption: caption,
+    );
+  }
+
+  @override
+  Future<void> deleteStory(String storyId) {
+    return remoteDatasource.deleteStory(storyId);
   }
 
   @override

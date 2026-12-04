@@ -46,8 +46,10 @@ public class ProfileController {
     }
 
     @GetMapping("/{profileId}")
-    public Mono<ProfileResponseDto> getProfileById(@PathVariable UUID profileId) {
-        return profileUseCase.getProfileById(profileId)
+    public Mono<ProfileResponseDto> getProfileById(
+            @RequestHeader(AuthContextWebFilter.USER_ID_HEADER) UUID viewerId,
+            @PathVariable UUID profileId) {
+        return profileUseCase.getProfileById(viewerId, profileId)
                 .map(ProfileResponseDto::fromDomain);
     }
 

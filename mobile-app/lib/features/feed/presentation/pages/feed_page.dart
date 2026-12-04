@@ -10,14 +10,16 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/brand_widgets.dart';
 import '../../../profile/domain/entities/user_profile_entity.dart';
 import '../../../profile/domain/repositories/profile_repository.dart';
-import '../../../profile/presentation/pages/profile_page.dart';
+import '../../../studio/domain/repositories/processing_repository.dart';
 import '../../domain/entities/feed_realtime_event.dart';
 import '../../domain/entities/post_entity.dart';
+import '../../domain/entities/story_entity.dart';
 import '../../domain/repositories/feed_repository.dart';
 import '../widgets/comments_bottom_sheet.dart';
 import '../widgets/post_card.dart';
 import '../widgets/stories_bar.dart';
 import 'create_post_page.dart';
+import 'story_viewer_page.dart';
 
 /// Capa: Presentation (Feature: feed - Feed Page)
 /// Responsabilidad: Feed cronológico con barra superior tipo Historias,
@@ -26,15 +28,19 @@ import 'create_post_page.dart';
 class FeedPage extends StatefulWidget {
   final FeedRepository feedRepository;
   final ProfileRepository profileRepository;
+  final ProcessingRepository processingRepository;
   final String currentUserId;
   final ApiConfig apiConfig;
+  final Listenable? storiesRefreshListenable;
 
   const FeedPage({
     super.key,
     required this.feedRepository,
     required this.profileRepository,
+    required this.processingRepository,
     required this.currentUserId,
     required this.apiConfig,
+    this.storiesRefreshListenable,
   });
 
   @override
@@ -45,11 +51,12 @@ class _FeedPageState extends State<FeedPage> {
   static const _pageSize = 20;
 
   final _scrollController = ScrollController();
+  final _likingPostIds = <String>{};
   StreamSubscription<FeedRealtimeEvent>? _realtimeSub;
 
   List<PostEntity> _posts = const [];
   UserProfileEntity? _myProfile;
-  List<UserProfileEntity> _storyProfiles = const [];
+  List<StoryEntity> _stories = const [];
   bool _isInitialLoading = true;
   bool _isLoadingMore = false;
   bool _hasMore = true;
@@ -60,6 +67,7 @@ class _FeedPageState extends State<FeedPage> {
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
+    widget.storiesRefreshListenable?.addListener(_loadStories);
     _loadFeed(refresh: true);
     _loadStories();
     _realtimeSub = widget.feedRepository.watchFeedEvents().listen(_onRealtimeEvent);
@@ -67,25 +75,33 @@ class _FeedPageState extends State<FeedPage> {
 
   @override
   void dispose() {
+    widget.storiesRefreshListenable?.removeListener(_loadStories);
     _realtimeSub?.cancel();
     _scrollController.dispose();
     super.dispose();
   }
 
   Future<void> _loadStories() async {
+    UserProfileEntity? myProfile = _myProfile;
+    List<StoryEntity> stories = _stories;
+
     try {
-      final (myProfile, storyProfiles) = await (
-        widget.profileRepository.getMyProfile(),
-        widget.profileRepository.searchProfiles('', limit: 15),
-      ).wait;
-      if (!mounted) return;
-      setState(() {
-        _myProfile = myProfile;
-        _storyProfiles = storyProfiles;
-      });
+      myProfile = await widget.profileRepository.getMyProfile();
+    } catch (_) {
+      // Mantiene el perfil en memoria si falla.
+    }
+
+    try {
+      stories = await widget.feedRepository.getActiveStories(limit: 50);
     } catch (_) {
       // Las historias son complementarias; no bloquean el feed principal.
     }
+
+    if (!mounted) return;
+    setState(() {
+      _myProfile = myProfile;
+      _stories = stories;
+    });
   }
 
   void _onScroll() {
@@ -132,6 +148,12 @@ class _FeedPageState extends State<FeedPage> {
             commentsCount: (post.commentsCount - 1).clamp(0, 1 << 30),
           ),
         );
+      case StoryInsertedEvent():
+        _loadStories();
+      case StoryDeletedEvent(:final storyId):
+        setState(() {
+          _stories = _stories.where((s) => s.id != storyId).toList();
+        });
     }
   }
 
@@ -206,6 +228,7 @@ class _FeedPageState extends State<FeedPage> {
       context,
       currentUserId: widget.currentUserId,
       feedRepository: widget.feedRepository,
+      processingRepository: widget.processingRepository,
     );
     if (created != null && mounted) {
       setState(() {
@@ -215,20 +238,49 @@ class _FeedPageState extends State<FeedPage> {
     }
   }
 
-  void _openUserProfile(UserProfileEntity profile) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ProfilePage(
-          profileId: profile.id,
-          currentUserId: widget.currentUserId,
-          profileRepository: widget.profileRepository,
-          feedRepository: widget.feedRepository,
-        ),
-      ),
+  Future<void> _openCreateStory() async {
+    final created = await CreatePostPage.openStory(
+      context,
+      currentUserId: widget.currentUserId,
+      feedRepository: widget.feedRepository,
+      processingRepository: widget.processingRepository,
+    );
+    if (created != null && mounted) {
+      setState(() {
+        _stories = [created, ..._stories.where((s) => s.id != created.id)];
+      });
+      _showSnackBar('Historia compartida por 24 horas', isError: false);
+    }
+  }
+
+  void _openStoryViewer(List<StoryEntity> stories) {
+    StoryViewerPage.open(
+      context,
+      stories: stories,
+      currentUserId: widget.currentUserId,
+      onDeleteStory: _deleteStory,
     );
   }
 
+  Future<void> _deleteStory(StoryEntity story) async {
+    try {
+      await widget.feedRepository.deleteStory(story.id);
+      if (!mounted) return;
+      setState(() {
+        _stories = _stories.where((s) => s.id != story.id).toList();
+      });
+      _showSnackBar('Historia eliminada', isError: false);
+    } on Failure catch (failure) {
+      if (!mounted) return;
+      _showSnackBar(failure.message, isError: true);
+      rethrow;
+    }
+  }
+
   Future<void> _toggleLike(PostEntity post) async {
+    if (_likingPostIds.contains(post.id)) return;
+    _likingPostIds.add(post.id);
+
     final currentlyLiked = post.likedByMe;
     final optimisticCount =
         (post.likesCount + (currentlyLiked ? -1 : 1)).clamp(0, 1 << 30);
@@ -263,37 +315,16 @@ class _FeedPageState extends State<FeedPage> {
         ),
       );
       _showSnackBar('No se pudo actualizar tu me gusta.', isError: true);
+    } finally {
+      _likingPostIds.remove(post.id);
     }
   }
 
   Future<void> _editCaption(PostEntity post) async {
-    final controller = TextEditingController(text: post.caption ?? '');
     final newCaption = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppColors.midnightSurface,
-        title: const Text('Editar descripción'),
-        content: TextField(
-          controller: controller,
-          maxLines: 3,
-          maxLength: 1000,
-          decoration: const InputDecoration(
-            hintText: 'Escribe una descripción...',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancelar'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(controller.text.trim()),
-            child: const Text('Guardar'),
-          ),
-        ],
-      ),
+      builder: (_) => _EditCaptionDialog(initialCaption: post.caption ?? ''),
     );
-    controller.dispose();
 
     if (newCaption == null || !mounted) return;
 
@@ -396,9 +427,9 @@ class _FeedPageState extends State<FeedPage> {
       children: [
         StoriesBar(
           currentProfile: _myProfile,
-          profiles: _storyProfiles,
-          onCreatePost: _openCreatePost,
-          onTapProfile: _openUserProfile,
+          activeStories: _stories,
+          onCreateStory: _openCreateStory,
+          onOpenStories: _openStoryViewer,
         ),
         const Divider(height: 1, color: AppColors.borderSubtle),
       ],
@@ -629,6 +660,57 @@ class _FeedPageState extends State<FeedPage> {
           );
         },
       ),
+    );
+  }
+}
+
+class _EditCaptionDialog extends StatefulWidget {
+  final String initialCaption;
+
+  const _EditCaptionDialog({required this.initialCaption});
+
+  @override
+  State<_EditCaptionDialog> createState() => _EditCaptionDialogState();
+}
+
+class _EditCaptionDialogState extends State<_EditCaptionDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialCaption);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppColors.midnightSurface,
+      title: const Text('Editar descripción'),
+      content: TextField(
+        controller: _controller,
+        maxLines: 3,
+        maxLength: 1000,
+        decoration: const InputDecoration(
+          hintText: 'Escribe una descripción...',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancelar'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
+          child: const Text('Guardar'),
+        ),
+      ],
     );
   }
 }
