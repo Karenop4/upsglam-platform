@@ -1,0 +1,9 @@
+fecha: 2026-12-04T10:30:59-05:00
+generador de carga: k6 k6.exe v2.4.0 (commit/dd9395906d, go1.26.11, windows/amd64), en el MISMO equipo que el servidor (localhost:8080)
+red: generador -> Gateway por localhost; servicios -> Supabase (nube) por Internet
+NVIDIA GeForce RTX 3050 Laptop GPU, 621.24, 4096 MiB, 8.6
+CPU: AMD Ryzen 7 7435HS                              (8 nucleos / 16 hilos)
+RAM: 15.8 GB
+SO: Microsoft Windows 11 Pro 10.0.26200
+docker: 28.5.1
+gpu-service: NVIDIA GeForce RTX 3050 Laptop GPU CUDA 13.4.0 | concurrencia 4 + cola 16

@@ -1,0 +1,33 @@
+     data_received..................: 179 MB  679 kB/s
+     data_sent......................: 20 MB   76 kB/s
+     gpu_kernel_ms..................: avg=206.76µs min=179.8µs  med=199.1µs p(90)=225.26µs p(95)=247.76µs max=437.2µs  count=225
+     gpu_queue_wait_ms..............: avg=0s       min=0s       med=0s      p(90)=0s       p(95)=0s       max=0s       count=225
+     http_req_blocked...............: avg=3.3ms    min=0s       med=0s      p(90)=0s       p(95)=528.2µs  max=422.55ms count=461
+     http_req_connecting............: avg=1.41ms   min=0s       med=0s      p(90)=0s       p(95)=0s       max=234.68ms count=461
+     http_req_duration..............: avg=2.07s    min=11.44ms  med=2.08s   p(90)=2.75s    p(95)=2.98s    max=3.88s    count=461
+       { expected_response:true }...: avg=2.07s    min=11.44ms  med=2.08s   p(90)=2.75s    p(95)=2.98s    max=3.88s    count=461
+     http_req_failed................: 0.00%   ✓ 0        ✗ 461 
+     http_req_receiving.............: avg=328.88ms min=0s       med=1.65ms  p(90)=920.5ms  p(95)=1s       max=2.03s    count=461
+     http_req_sending...............: avg=577.15µs min=0s       med=0s      p(90)=537µs    p(95)=543µs    max=90.94ms  count=461
+     http_req_tls_handshaking.......: avg=1.87ms   min=0s       med=0s      p(90)=0s       p(95)=0s       max=196.08ms count=461
+     http_req_waiting...............: avg=1.74s    min=9.79ms   med=1.8s    p(90)=2.67s    p(95)=2.95s    max=3.88s    count=461
+     http_reqs......................: 461     1.744112/s
+     iteration_duration.............: avg=4.17s    min=2.55s    med=4.17s   p(90)=5.06s    p(95)=5.36s    max=7.24s    count=225
+     iterations.....................: 225     0.851248/s
+     processing_fail_rate...........: 0.00%   ✓ 0        ✗ 225 
+     processing_full_ms.............: avg=4.16s    min=2.55s    med=4.17s   p(90)=5.05s    p(95)=5.33s    max=7.24s    count=225
+     ✓ { phase:calentamiento }......: avg=4.92s    min=4.08s    med=4.62s   p(90)=5.8s     p(95)=6.39s    max=7.24s    count=13 
+     ✓ { phase:carga_1 }............: avg=4.51s    min=3.37s    med=4.52s   p(90)=5.3s     p(95)=5.43s    max=5.59s    count=28 
+     ✓ { phase:carga_2 }............: avg=4.11s    min=2.62s    med=4.16s   p(90)=4.97s    p(95)=5.08s    max=6.57s    count=60 
+     ✓ { phase:carga_3 }............: avg=4.02s    min=2.55s    med=4.01s   p(90)=4.85s    p(95)=5.14s    max=6.42s    count=124
+     processing_ok..................: 225     0.851248/s
+     ✓ { phase:calentamiento }......: 13      0.049183/s
+     ✓ { phase:carga_1 }............: 28      0.105933/s
+     ✓ { phase:carga_2 }............: 60      0.226999/s
+     ✓ { phase:carga_3 }............: 124     0.469132/s
+     processing_post_ms.............: avg=2.27s    min=1.72s    med=2.16s   p(90)=2.95s    p(95)=3.05s    max=3.88s    count=225
+     processing_reject_rate.........: 0.00%   ✓ 0        ✗ 225 
+     result_download_ms.............: avg=1.89s    min=550.18ms med=1.86s   p(90)=2.68s    p(95)=2.75s    max=3.42s    count=225
+   ✓ result_valid...................: 100.00% ✓ 225      ✗ 0   
+     vus............................: 3       min=0      max=8 
+     vus_max........................: 12      min=12     max=12

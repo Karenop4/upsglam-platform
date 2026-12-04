@@ -1,0 +1,16 @@
+{
+  "A": {
+    "filter": "UPS_IDENTITY",
+    "height": 720,
+    "image": "sample_a_1280x720.jpg",
+    "sha256": "b3c46cccf7566376b8793eea7917b29250affef162efede3fe89602b159f2be4",
+    "width": 1280
+  },
+  "B": {
+    "filter": "UPS_IDENTITY",
+    "height": 720,
+    "image": "sample_b_1280x720.jpg",
+    "sha256": "b28bdeb2e8bf0ed0d9a2cc4f70d38d122a2ad7c9ac346258c03c49f64f39922f",
+    "width": 1280
+  }
+}

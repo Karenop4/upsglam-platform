@@ -1,0 +1,28 @@
+     data_received..................: 9.4 MB  384 kB/s
+     data_sent......................: 3.7 MB  152 kB/s
+     gpu_kernel_ms..................: avg=278.56µs min=193.6µs  med=287.15µs p(90)=364.86µs p(95)=394.93µs max=425µs    count=8 
+     gpu_queue_wait_ms..............: avg=0s       min=0s       med=0s       p(90)=0s       p(95)=0s       max=0s       count=8 
+     http_req_blocked...............: avg=13.41ms  min=0s       med=1ms      p(90)=56.17ms  p(95)=66.09ms  max=219.03ms count=59
+     http_req_connecting............: avg=4.92ms   min=0s       med=947.6µs  p(90)=24.37ms  p(95)=25.05ms  max=50.98ms  count=59
+     http_req_duration..............: avg=1.81s    min=11.97ms  med=1.63s    p(90)=3.06s    p(95)=3.17s    max=3.72s    count=59
+       { expected_response:true }...: avg=1.81s    min=11.97ms  med=1.63s    p(90)=3.06s    p(95)=3.17s    max=3.72s    count=59
+     http_req_failed................: 0.00%   ✓ 0        ✗ 59  
+     http_req_receiving.............: avg=118.12ms min=0s       med=0s       p(90)=699.82ms p(95)=780.91ms max=854.89ms count=59
+     http_req_sending...............: avg=1.31ms   min=0s       med=512µs    p(90)=2.41ms   p(95)=3.2ms    max=33.01ms  count=59
+     http_req_tls_handshaking.......: avg=6.27ms   min=0s       med=0s       p(90)=30.21ms  p(95)=41.13ms  max=86.18ms  count=59
+     http_req_waiting...............: avg=1.69s    min=9.67ms   med=1.52s    p(90)=3.06s    p(95)=3.16s    max=3.72s    count=59
+     http_reqs......................: 59      2.403168/s
+     iteration_duration.............: avg=3.85s    min=3.32s    med=3.63s    p(90)=5.51s    p(95)=5.62s    max=6.15s    count=40
+     iterations.....................: 40      1.629267/s
+     processing_fail_rate...........: 0.00%   ✓ 0        ✗ 40  
+     processing_full_ms.............: avg=5.12s    min=3.76s    med=5.47s    p(90)=5.83s    p(95)=5.93s    max=6.03s    count=8 
+     ✓ { phase:rafaga }.............: avg=5.12s    min=3.76s    med=5.47s    p(90)=5.83s    p(95)=5.93s    max=6.03s    count=8 
+     processing_ok..................: 8       0.325853/s
+     ✓ { phase:rafaga }.............: 8       0.325853/s
+     processing_post_ms.............: avg=3.29s    min=3.05s    med=3.12s    p(90)=3.67s    p(95)=3.7s     max=3.72s    count=8 
+     processing_reject_rate.........: 80.00%  ✓ 32       ✗ 8   
+     processing_rejected............: 32      1.303413/s
+     result_download_ms.............: avg=1.82s    min=699.71ms med=1.87s    p(90)=2.45s    p(95)=2.55s    max=2.64s    count=8 
+   ✓ result_valid...................: 100.00% ✓ 8        ✗ 0   
+     vus............................: 3       min=0      max=40
+     vus_max........................: 40      min=40     max=40
