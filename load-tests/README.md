@@ -17,12 +17,12 @@ En cada solicitud se verifica automáticamente la correspondencia solicitud / us
 
 | Parámetro | Valor | Justificación |
 |---|---|---|
-| Filtro | `UPS_IDENTITY`, parámetros por defecto (`kernelSize` 10, `intensity` 0.85) | Es el efecto institucional obligatorio y el más completo: semitono, composición y lectura del logo en la GPU. |
+| Filtro | `UPS_IDENTITY`, parámetros por defecto (`kernelSize` 10, `intensity` 0.85) | Es el efecto institucional y el más completo: semitono, composición y lectura del logo en la GPU. |
 | Imagen | JPEG de 1280×720 (`sample_a` ≈ 70 KB para el usuario A, `sample_b` ≈ 94 KB para el B) | 1280×720 es lo que produce la cámara de la app (`ResolutionPreset.high`). Son imágenes distintas por usuario para comprobar el aislamiento. |
 | Resultado | PNG de 1280×720 (≈ 750 KB) | El resultado se descarga y se compara por SHA-256 con la referencia. |
 | Usuarios | 2 cuentas de Supabase: los VU impares usan la A y los pares la B | Cada respuesta debe tener el `userId` y la imagen de su usuario. |
 
-Los 6 filtros y el efecto UPS se verifican aparte, en la validación funcional. El plan de carga no se repite para cada filtro, tal como permite el enunciado.
+Los 6 filtros y el efecto UPS se verifican aparte, en la validación funcional. El plan de carga usa un único escenario fijo para aislar el efecto de la carga.
 
 ## Fases
 
@@ -76,7 +76,7 @@ También se puede ejecutar una sola fase: `k6 run -e SCENARIO=funcional|plan|rec
 
 ### Reproducir el análisis sin volver a ejecutar las pruebas
 
-`analyze_results.py` solo lee archivos de la carpeta de evidencias; no se conecta a ningún servicio. Para regenerar `analisis/` a partir de los registros guardados:
+`analyze_results.py` solo lee archivos de la carpeta de evidencias, que debe estar dentro de `docs/evidence/load/`; no se conecta a ningún servicio. Para regenerar `analisis/` a partir de los registros guardados:
 
 ```bash
 python load-tests/analyze_results.py docs/evidence/load/2026-12-04_plan

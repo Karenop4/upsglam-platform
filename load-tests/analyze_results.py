@@ -10,6 +10,7 @@ Responsabilidad: Leer los resultados de run_plan.sh y generar:
   - gráficas PNG.
 Regla de Dependencia: solo lee archivos del directorio de evidencias; no
   contacta servicios. Uso: python load-tests/analyze_results.py <dir_plan>
+  <dir_plan> debe ser una carpeta dentro de docs/evidence/load/.
 """
 import csv
 import json
@@ -22,6 +23,8 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+
+EVIDENCE_ROOT = Path(__file__).resolve().parent.parent / "docs" / "evidence" / "load"
 
 PHASE_ORDER = ["calentamiento", "carga_1", "carga_2", "carga_3", "estres", "recuperacion"]
 MEASURED = [p for p in PHASE_ORDER if p != "calentamiento"]
@@ -365,8 +368,19 @@ def charts(out, runs):
 
 
 # ---------------------------------------------------------------- main
+def resolve_plan_dir(arg):
+    """Devuelve la carpeta de evidencias indicada, solo si es una carpeta
+    directa de docs/evidence/load/. La ruta que se usa sale del listado de esa
+    carpeta, nunca del argumento, para no leer ni escribir fuera de ella."""
+    wanted = Path(arg).resolve()
+    for candidate in EVIDENCE_ROOT.iterdir():
+        if candidate.is_dir() and candidate.resolve() == wanted:
+            return candidate
+    sys.exit(f"Directorio no válido: {arg}. Debe ser una carpeta dentro de {EVIDENCE_ROOT}.")
+
+
 def main(plan_dir):
-    plan = Path(plan_dir)
+    plan = resolve_plan_dir(plan_dir)
     out = plan / "analisis"
     out.mkdir(exist_ok=True)
     runs = {}

@@ -1,10 +1,10 @@
 <!--
 Capa: Testing & Verification Evidence
-Responsabilidad: Directorio de evidencias de pruebas de integración, capturas
-  de nvidia-smi, tiempos de kernel CUDA y resultados de pruebas de carga.
-Regla de Dependencia: Almacena artefactos verificables para la defensa técnica.
+Responsabilidad: Directorio de evidencias de pruebas de integración, estado de
+  la GPU, tiempos de kernel CUDA y resultados de pruebas de carga.
+Regla de Dependencia: Almacena artefactos verificables y reproducibles.
 -->
-# Evidencias de ejecución y defensa técnica (UPSGlam)
+# Evidencias de ejecución (UPSGlam)
 
 Este directorio guarda artefactos **reales y reproducibles** de la plataforma en
 ejecución. Nada de lo que hay aquí se escribe a mano: cada archivo sale de uno de
@@ -17,8 +17,7 @@ hardware en el índice del final.
 docs/evidence/
 ├── gpu/          # nvidia-smi, /health y /health/gpu
 ├── tests/        # salida de las suites de pruebas
-├── load/         # resúmenes k6 y logs correlacionados
-└── screenshots/  # capturas de la app y de nvidia-smi bajo carga
+└── load/         # resúmenes k6 y logs correlacionados
 ```
 
 ## 1. Hardware y entorno GPU
@@ -72,7 +71,7 @@ El resultado de la última ejecución, con su interpretación, está en [load/20
 
 ### Qué debe mostrar cada evidencia
 
-| Requisito del enunciado | Evidencia | Dónde se ve |
+| Qué se demuestra | Evidencia | Dónde se ve |
 |---|---|---|
 | Ejecución real en GPU, sin CPU fallback | `gpu/…_gpu-health.json`; `load/…_plan/run*/ms-gpu-pycuda.log` | `deviceName`, 6 filtros `READY`; `GPU_COMPLETED request_id=… kernel_ms=…` por solicitud |
 | 6 kernels propios correctos y efecto UPS | `tests/…_ms-gpu-pycuda_docker.txt`; `load/…_plan/funcional/` | Kernels contra NumPy, región y regla de mezcla UPS; los 6 filtros por la API (42/42) |
@@ -99,4 +98,3 @@ El resultado de la última ejecución, con su interpretación, está en [load/20
 | 2026-12-04 | Stack completo + k6 (corrida 2) | [load/2026-12-04_plan/run2/](load/2026-12-04_plan/run2/) | Repetición de los 3 niveles: consistente con la corrida 1 |
 | 2026-12-04 | GPU con capacidad 1 + 0 | [load/2026-12-04_plan/rafaga_capacidad_1/](load/2026-12-04_plan/rafaga_capacidad_1/k6_stdout_rafaga.txt) | 8 completadas · 32 × 429 · 0 incorrectas |
 | 2026-12-04 | Análisis | [load/2026-12-04_plan/README.md](load/2026-12-04_plan/README.md), [resultados.md](load/2026-12-04_plan/analisis/resultados.md) | 1 279 procesamientos verificados; kernel < 0,01 % del tiempo completo |
-| _pendiente_ | App móvil | `screenshots/` | Capturas de la app y de `nvidia-smi` |

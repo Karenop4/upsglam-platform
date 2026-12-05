@@ -1,8 +1,8 @@
 # UPSGlam Platform
 
 Red social móvil de fotografía con **procesamiento paralelo de imágenes en GPU**
-(filtros CUDA propios ejecutados con PyCUDA). Proyecto interciclo de
-Computación Paralela — Universidad Politécnica Salesiana.
+(filtros CUDA propios ejecutados con PyCUDA). Computación Paralela —
+Universidad Politécnica Salesiana.
 
 ## Arquitectura
 
@@ -144,7 +144,7 @@ Todas las variables están en [`.env.example`](.env.example); las que no se defi
 | [docs/database/modelo-relacional.md](docs/database/modelo-relacional.md) | Diagrama del modelo relacional ([PNG](docs/database/modelo-relacional.png)), claves, restricciones y permisos RLS. |
 | [docs/database/migrations/](docs/database/migrations/) | Esquema, políticas RLS, Storage, Realtime y datos semilla. |
 | [load-tests/](load-tests/README.md) | Plan k6 automatizado: validación funcional, 3 niveles de carga, estrés, recuperación y análisis. |
-| [docs/evidence/](docs/evidence/README.md) | Evidencias de ejecución GPU y pruebas de carga para la defensa. |
+| [docs/evidence/](docs/evidence/README.md) | Evidencias de ejecución GPU, suites de pruebas y pruebas de carga. |
 
 ## Pruebas
 
@@ -198,24 +198,3 @@ Análisis completo en [docs/evidence/load/2026-12-04_plan/](docs/evidence/load/2
 - Contenedores sin root, `no-new-privileges`, `cap_drop: ALL` y límites de memoria.
 - El acceso a datos se autoriza con RLS de Supabase usando el JWT del usuario;
   `SUPABASE_SERVICE_ROLE_KEY` se reserva para tareas de sistema de `ms-processing`.
-
-## Estado
-
-| Componente | Estado |
-|---|---|
-| api-gateway | ✅ Implementado y probado (15 pruebas de integración; sin bulkhead, la contrapresión es de la GPU) |
-| Infraestructura Docker | ✅ Imágenes y compose verificados con CUDA 13.4 en RTX 50xx y RTX 3050 Laptop |
-| ms-social | ✅ Perfiles, posts, likes, comentarios, historias de 24 h con reacciones y seguidores (16 pruebas de integración) |
-| ms-processing | ✅ Orquestación reactiva GPU → Storage → historial con métricas y recuperación de huérfanos (8 pruebas) |
-| ms-gpu-pycuda | ✅ 6 kernels CUDA propios, cola acotada con 429, métricas con eventos CUDA (44 pruebas; las 13 de kernels se validan contra NumPy en la GPU, también dentro de la imagen Docker) |
-| mobile-app | ✅ Auth, Feed + Realtime, Historias 24 h, cámara con shaders GLSL, procesamiento GPU con comparación original vs resultado, descarga de imágenes, seguidores, búsqueda y perfil |
-| Pruebas de carga | ✅ Plan automatizado (funcional 42/42, 3 niveles, estrés hasta 32 VU, recuperación y repetición) con CSV, JSON, gráficas y correlación por `job_id` |
-| Evidencias | ✅ GPU, suites de pruebas, plan de carga y [modelo relacional](docs/database/modelo-relacional.md) en [docs/](docs/evidence/README.md) · 🚧 faltan capturas de la app |
-
-### Pendiente
-
-- [ ] Capturas de pantalla de la app (feed, cámara con filtros, historias, perfil e historial GPU) y de `nvidia-smi` bajo carga en [docs/evidence/screenshots/](docs/evidence/README.md).
-- [x] Generar la APK de Android ([instrucciones](mobile-app/README.md#apk-de-android)).
-- [ ] Demostrar el acceso desde un celular en la red local, con evidencia en capturas.
-- [ ] Informe PDF y presentación.
-- [ ] Al terminar las pruebas: `python load-tests/test_users.py delete <credenciales>` para eliminar los usuarios de prueba y sus datos.

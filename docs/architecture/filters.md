@@ -49,7 +49,7 @@ extern "C" __global__ void <function_name>(
 1. **`MEDIA`** (implementado, color RGB): suavizado por promedio aritmético por canal en una ventana $(2r+1)\times(2r+1)$ con $r = \lfloor\text{kernelSize}/2\rfloor$, bordes *clamp-to-edge*, acumulación `float32` y salida redondeada (`__float2int_rn`) y saturada a $[0, 255]$. Resultado conocido: cualquier imagen uniforme $(R, G, B)$ permanece exacta.
 2. **`NITIDEZ`** (implementado, color RGB): realce de altas frecuencias por canal con máscara 3×3 parametrizada por `intensity` ($\alpha$): centro $1 + 4\alpha$, vecinos ortogonales $-\alpha$ (suma de pesos $= 1$, preserva el brillo en zonas uniformes). Bordes *clamp-to-edge*, `float32`, saturación $[0, 255]$.
 3. **`LAPLACIANO`** (implementado, color RGB): operador diferencial 3×3 8-conectado ($8\cdot I_c - \sum_{i=1}^{8} I_i$) por canal tomando $\text{intensity}\cdot| \nabla^2 I |$ con `fabsf` para conservar contornos cromáticos. Bordes *clamp-to-edge*, `float32`, saturación $[0, 255]$. Resultado conocido: imagen uniforme $\rightarrow 0$ en todos los píxeles.
-4. **`UPS_IDENTITY`**, Semitono UPS (implementado). Efecto institucional obligatorio: transformación geométrica y de color, más composición. **No es una convolución.**
+4. **`UPS_IDENTITY`**, Semitono UPS (implementado). Efecto institucional: transformación geométrica y de color, más composición. **No es una convolución.**
    - **Semitono (un hilo por píxel):**
      - Se rota la grilla 45°: $u = (x+y)/\sqrt2$, $v = (y-x)/\sqrt2$, con celdas de $S$ = `kernelSize` px.
      - En el centro de cada celda se mide la luminancia media 3×3, $Y = 0.299R + 0.587G + 0.114B$, y la oscuridad $k = 1 - Y/255$.

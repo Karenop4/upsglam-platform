@@ -79,7 +79,7 @@ La corrida 2 repitió el calentamiento y las tres fases de carga en las mismas c
 - **La mayor diferencia está en el p95 de carga 1 (−11.2 %).** Esa fase tiene solo 25–28 solicitudes, así que su p95 depende de las 1 o 2 más lentas: es la estadística menos estable del plan. Con 60 y 124 solicitudes la variación del p95 baja al 7.3 % y al 3.8 %.
 - **De dónde viene la diferencia de carga 1 (verificado):** el `POST` tardó lo mismo en ambas corridas (mediana 2.71 → 2.70 s). Lo que cambió fue la descarga desde Storage (2.10 → 1.65 s). La variación viene de la red y de Supabase, no del backend ni de la GPU. El kernel tardó igual: 0.20 ms en las dos corridas.
 
-## Respuestas a las preguntas del análisis
+## Análisis
 
 ### 1. ¿Cómo cambian tiempos, p95, exitosas/s y errores al aumentar la carga?
 - **Rendimiento:** de 2 a 24 usuarios, las exitosas/s crecen casi en proporción a los usuarios (0.41 → 5.73). De 24 a 32 solo suben un 6 % (5.73 → 6.07).
@@ -138,7 +138,7 @@ La validación funcional también comprueba la recuperación tras entradas invá
 - Supabase Free es compartido y está en la nube, con latencia de Internet doméstico.
 - Una sola GPU de portátil.
 - El estrés tuvo un tope de 32 usuarios para no agotar la cuota de Storage y transferencia del plan Free: cada trabajo deja ≈ 0.8 MB y se descarga ≈ 0.75 MB.
-- No se exigía comparar con CPU, y no se hizo.
+- No se comparó con una implementación en CPU.
 
 ## Archivos
 
