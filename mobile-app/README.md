@@ -41,6 +41,40 @@ flutter run \
 - **Emulador Android:** `http://10.0.2.2:8080`
 - **Dispositivo físico:** configurar `http://<IP_HOST>:8080` desde el ícono de ajustes (`⚙️`).
 
+## APK de Android
+
+### Instalar la APK y configurar la API
+
+1. **Levante el servidor** en el equipo con la GPU (`docker compose up -d` desde la raíz del repo) y busque su IP en la red local (`ipconfig` en Windows, `ip addr` en Linux), por ejemplo `192.168.1.50`.
+2. **Abra el puerto 8080** del Gateway a la red local. En Windows, desde PowerShell como administrador:
+   ```powershell
+   Set-NetConnectionProfile -InterfaceAlias "Wi-Fi" -NetworkCategory Private
+   New-NetFirewallRule -DisplayName "UPSGlam Gateway 8080" -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Allow -Profile Private
+   ```
+3. **Compruebe el acceso desde el celular**, conectado a la misma red Wi-Fi: el navegador debe mostrar `{"status":"UP"}` en `http://<IP_HOST>:8080/actuator/health`.
+4. **Instale la APK** (`app-release.apk`) en el celular. Android pedirá permitir la instalación de apps de origen desconocido para el navegador o el gestor de archivos.
+5. **Configure la URL de la API:** en la pantalla de inicio de sesión toque el ícono de ajustes (`⚙️`, "Configuración de API"), escriba `http://<IP_HOST>:8080`, toque **Probar conexión** (debe responder `Conexión exitosa: 200 OK`) y luego **Guardar**. La URL queda guardada en el dispositivo. También se puede cambiar después desde el `⚙️` del feed.
+6. **Inicie las pruebas:** registre una cuenta (o inicie sesión), toque `+` en el feed, elija una foto, aplique un filtro (por ejemplo `UPS_IDENTITY`), compare la original con el resultado (ícono de comparación) y publique.
+
+La APK usa HTTP sin TLS (`usesCleartextTraffic`) porque el Gateway se sirve en la red local. Solo contiene las claves **públicas** de Supabase (URL y `anon key`); la `service_role` nunca se incluye.
+
+### Generar la APK
+
+```bash
+cd mobile-app
+set -a && source ../.env && set +a
+flutter build apk --release \
+  --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+  --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+# Resultado: build/app/outputs/flutter-apk/app-release.apk
+```
+
+Requisitos: Flutter 3.50 (estable), Android SDK con NDK 28.2.13676358 (se instala desde el SDK Manager de Android Studio) y JDK 17 o superior.
+
+Problemas conocidos en Windows:
+- Gradle falla si la ruta del proyecto tiene caracteres no ASCII (por ejemplo, `Computación`). Copie `mobile-app/` a una ruta ASCII (por ejemplo `C:\upsglam-build\mobile-app`) y compile ahí.
+- Si Flutter rechaza la versión de Gradle del proyecto, agregue `--android-skip-build-dependency-validation`.
+
 ## Pruebas y análisis estático
 
 ```bash

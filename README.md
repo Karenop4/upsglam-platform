@@ -64,8 +64,9 @@ curl -s localhost:8080/api/v1/social/posts  # 401 sin token
 
 La app móvil apunta automáticamente a `http://localhost:8080` en Web y a
 `http://10.0.2.2:8080` en emulador Android; en un dispositivo físico configure
-la IP de la máquina host desde la pantalla de ajustes (`⚙️`). Ver instrucciones
-detalladas en [mobile-app/README.md](mobile-app/README.md).
+la IP de la máquina host desde la pantalla de ajustes (`⚙️`). Para instalar la
+APK, abrir el puerto en la red local, configurar la URL de la API y generar la APK, vea
+[mobile-app/README.md § APK de Android](mobile-app/README.md#apk-de-android).
 
 > **Después de cada `git pull`, reconstruya las imágenes** (`docker compose up -d --build`).
 > `docker compose up -d` sin `--build` reutiliza las imágenes anteriores y ejecuta código viejo.
@@ -214,6 +215,7 @@ Análisis completo en [docs/evidence/load/2026-12-04_plan/](docs/evidence/load/2
 ### Pendiente
 
 - [ ] Capturas de pantalla de la app (feed, cámara con filtros, historias, perfil e historial GPU) y de `nvidia-smi` bajo carga en [docs/evidence/screenshots/](docs/evidence/README.md).
-- [ ] Generar la APK de Android y demostrar el acceso desde un celular en la red local.
+- [x] Generar la APK de Android ([instrucciones](mobile-app/README.md#apk-de-android)).
+- [ ] Demostrar el acceso desde un celular en la red local, con evidencia en capturas.
 - [ ] Informe PDF y presentación.
 - [ ] Al terminar las pruebas: `python load-tests/test_users.py delete <credenciales>` para eliminar los usuarios de prueba y sus datos.
