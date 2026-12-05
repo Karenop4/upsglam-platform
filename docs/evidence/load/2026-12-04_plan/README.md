@@ -35,6 +35,50 @@ El calentamiento (30 s) se excluye de todas las mediciones. Entre fases hay 10 s
 - **Correlación:** el 100 % de los exitosos aparece con el mismo `job_id` en el log de ms-processing, en el log de ms-gpu-pycuda y en `gpu_metrics`. La diferencia de `kernel_ms` entre las cuatro fuentes es 0.0000 ms.
 - **Rechazo controlado:** con la GPU limitada a 1 permiso + 0 en cola, una ráfaga de 40 dio 8 completadas y verificadas y 32 `429 GPU_QUEUE_FULL` ([`rafaga_capacidad_1/`](rafaga_capacidad_1/)). Con la capacidad por defecto no hubo ningún 429.
 
+### Cómo se cuentan las métricas
+
+- **Mediana, p95 y exitosas/s** se calculan solo con procesamientos **exitosos y verificados**: usuario correcto, PNG de 1280×720 y SHA-256 igual a la referencia.
+- **Errores** son las tareas que no terminaron así: un `POST` distinto de 200 o una descarga fallida. **Rechazos** son las respuestas `429` y se cuentan aparte. Ninguno de los dos entra en las estadísticas de tiempo.
+- **Exitosas/s** = exitosas ÷ ventana medida. La ventana va desde el inicio de la primera solicitud de la fase hasta el fin de la última.
+
+### Métricas HTTP frente al procesamiento completo
+
+Cada tarea hace **2 peticiones HTTP**:
+1. `POST /processing/jobs`, que es síncrono: responde cuando la imagen ya está procesada y guardada.
+2. La descarga del resultado desde Supabase Storage.
+
+Por eso el número de peticiones es el doble que el de procesamientos, y el tiempo de cada petición es aproximadamente la mitad del procesamiento completo. Corrida 1 (tabla completa por fase y totales de k6 en [`resultados.md`](analisis/resultados.md)):
+
+| Fase | Peticiones HTTP | POST mediana / p95 | Descarga mediana / p95 | Peticiones fallidas | Procesamientos exitosos | Completo mediana / p95 |
+|---|---|---|---|---|---|---|
+| Carga 1 (2 VU) | 50 | 2.71 / 3.40 s | 2.10 / 2.94 s | 0 | 25 | 4.78 / 6.13 s |
+| Carga 2 (4 VU) | 120 | 2.04 / 2.96 s | 2.06 / 2.95 s | 0 | 60 | 4.16 / 5.49 s |
+| Carga 3 (8 VU) | 248 | 1.92 / 2.65 s | 1.98 / 2.71 s | 0 | 124 | 4.07 / 4.96 s |
+| Estrés (8→32 VU) | 1 681 | 2.19 / 3.04 s | 1.97 / 2.87 s | 10 (0.6 %) | 831 | 4.23 / 5.43 s |
+| Recuperación (2 VU) | 54 | 2.44 / 3.35 s | 2.19 / 2.81 s | 0 | 27 | 4.67 / 5.78 s |
+
+El resumen global de k6 (`summary_plan.json`) informa 2 140 peticiones HTTP, con mediana de 2.13 s y p95 de 2.93 s, y 9 fallidas (0.42 %). Esos valores **no son tiempos de procesamiento**:
+- incluyen también el `setup` (inicio de sesión en Supabase Auth, catálogo y resultado de referencia) y el calentamiento;
+- su mediana es la de una petición suelta, no la de una tarea completa.
+
+El análisis cuenta 10 tareas fallidas y k6, 9 peticiones fallidas. Probablemente una de las descargas recibió una respuesta HTTP que k6 no marcó como error, pero que no era un PNG válido. Como el estado HTTP de esas descargas no se registró, no se puede confirmar cuál fue.
+
+### Consistencia entre corridas
+
+La corrida 2 repitió el calentamiento y las tres fases de carga en las mismas condiciones:
+
+| Fase | Mediana | p95 | Exitosas/s |
+|---|---|---|---|
+| Carga 1 (2 VU) | 4.78 → 4.53 s (−5.3 %) | 6.13 → 5.44 s (−11.2 %) | 0.41 → 0.44 (+6.3 %) |
+| Carga 2 (4 VU) | 4.16 → 4.17 s (+0.1 %) | 5.49 → 5.09 s (−7.3 %) | 0.92 → 0.95 (+3.0 %) |
+| Carga 3 (8 VU) | 4.07 → 4.02 s (−1.3 %) | 4.96 → 5.15 s (+3.8 %) | 1.94 → 1.96 (+0.9 %) |
+
+- **Las conclusiones se mantienen (verificado):**
+  - las medianas varían como máximo un 5.3 % y las exitosas/s como máximo un 6.3 %;
+  - en ambas corridas el rendimiento crece en proporción a los usuarios, no hay errores y la mediana con 2 usuarios es mayor que con 8.
+- **La mayor diferencia está en el p95 de carga 1 (−11.2 %).** Esa fase tiene solo 25–28 solicitudes, así que su p95 depende de las 1 o 2 más lentas: es la estadística menos estable del plan. Con 60 y 124 solicitudes la variación del p95 baja al 7.3 % y al 3.8 %.
+- **De dónde viene la diferencia de carga 1 (verificado):** el `POST` tardó lo mismo en ambas corridas (mediana 2.71 → 2.70 s). Lo que cambió fue la descarga desde Storage (2.10 → 1.65 s). La variación viene de la red y de Supabase, no del backend ni de la GPU. El kernel tardó igual: 0.20 ms en las dos corridas.
+
 ## Respuestas a las preguntas del análisis
 
 ### 1. ¿Cómo cambian tiempos, p95, exitosas/s y errores al aumentar la carga?
@@ -100,9 +144,9 @@ La validación funcional también comprueba la recuperación tras entradas invá
 
 | Archivo | Contenido |
 |---|---|
-| [`analisis/resultados.md`](analisis/resultados.md) | Todas las tablas: por fase, mesetas de estrés, correlación, consistencia, recuperación y detalle de fallos |
+| [`analisis/resultados.md`](analisis/resultados.md) | Todas las tablas: por fase, mesetas de estrés, métricas HTTP frente al procesamiento completo, correlación, consistencia, recuperación y detalle de fallos |
 | `analisis/*.png` | Gráficas: latencia por fase, rendimiento y errores, línea de tiempo, desglose por etapa, estrés por nivel |
-| `analisis/resumen_fases_run*.csv`, `estres_por_nivel_run1.csv` | Tablas exportadas en CSV |
+| `analisis/resumen_fases_run*.csv`, `estres_por_nivel_run1.csv`, `http_vs_completo_run*.csv` | Tablas exportadas en CSV |
 | `analisis/jobs_run1.csv`, `jobs_run2.csv` | Una fila por solicitud con las 4 fuentes unidas por `job_id` |
 | `run1/`, `run2/`, `funcional/` | Resúmenes k6 (JSON), registro por solicitud, logs de ms-processing y ms-gpu-pycuda, y export de `gpu_metrics` (CSV) |
 | `rafaga_capacidad_1/` | Demostración del rechazo `429` con la capacidad reducida |

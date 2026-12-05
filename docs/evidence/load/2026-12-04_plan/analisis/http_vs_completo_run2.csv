@@ -1,0 +1,5 @@
+fase,tareas,peticiones_http,post_n,post_no_200,post_mediana_ms,post_p95_ms,descarga_n,descarga_fallida,descarga_mediana_ms,descarga_p95_ms,pct_http_fallidas,procesamientos_exitosos,completo_mediana_ms,completo_p95_ms
+calentamiento,13,26,13,0,2524.0,3264.9999999999986,13,0,1889.0,3386.0,0.0,13,4624.0,6393.399999999998
+carga_1,28,56,28,0,2702.5,3433.0499999999993,28,0,1650.0,2651.95,0.0,28,4529.0,5439.0
+carga_2,60,120,60,0,2179.0,3024.999999999999,60,0,1760.0,2696.4,0.0,60,4166.0,5088.049999999999
+carga_3,124,248,124,0,2013.5,2845.0499999999993,124,0,1929.5,2737.8,0.0,124,4015.0,5146.15

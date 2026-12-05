@@ -139,6 +139,67 @@ def phase_stats(rows, phase):
     }
 
 
+def http_stats(rows, phase, label=None):
+    """Métricas por petición HTTP de una fase, separadas del procesamiento completo.
+
+    Cada tarea hace 2 peticiones: POST /processing/jobs y, si el POST devolvió la
+    URL, GET de la imagen final en Supabase Storage. Aquí cuentan todas las
+    peticiones (también las de tareas fallidas o rechazadas); el procesamiento
+    completo, en cambio, solo cuenta tareas exitosas y verificadas.
+    """
+    rs = [r for r in rows if r["fase"] == phase]
+    if not rs:
+        return None
+    ok = [r for r in rs if r["resultado"] == "ok"]
+    posts = [r["post_ms"] for r in rs if r["post_ms"] is not None]
+    downs = [r for r in rs if r["descarga_ms"] is not None]
+    post_err = sum(str(r["http"]) != "200" for r in rs)
+    down_err = sum(r["resultado"] == "download_failed" for r in rs)
+    n_http = len(rs) + len(downs)
+    return {
+        "fase": label or phase, "tareas": len(rs), "peticiones_http": n_http,
+        "post_n": len(rs), "post_no_200": post_err,
+        "post_mediana_ms": pct(posts, 0.5), "post_p95_ms": pct(posts, 0.95),
+        "descarga_n": len(downs), "descarga_fallida": down_err,
+        "descarga_mediana_ms": pct([r["descarga_ms"] for r in downs], 0.5),
+        "descarga_p95_ms": pct([r["descarga_ms"] for r in downs], 0.95),
+        "pct_http_fallidas": 100 * (post_err + down_err) / n_http,
+        "procesamientos_exitosos": len(ok),
+        "completo_mediana_ms": pct([r["completo_ms"] for r in ok], 0.5),
+        "completo_p95_ms": pct([r["completo_ms"] for r in ok], 0.95),
+    }
+
+
+def md_http_table(stats):
+    head = ("| Fase | Tareas | Peticiones HTTP | POST: mediana / p95 (ms) | POST ≠ 200 | Descargas | "
+            "Descarga: mediana / p95 (ms) | Descargas fallidas | % peticiones fallidas | "
+            "Procesamientos exitosos | Completo: mediana / p95 (ms) |\n|---|---|---|---|---|---|---|---|---|---|---|\n")
+    return head + "".join(
+        f"| {LABEL.get(s['fase'], s['fase'])} | {s['tareas']} | {s['peticiones_http']} | "
+        f"{fmt(s['post_mediana_ms'])} / {fmt(s['post_p95_ms'])} | {s['post_no_200']} | {s['descarga_n']} | "
+        f"{fmt(s['descarga_mediana_ms'])} / {fmt(s['descarga_p95_ms'])} | {s['descarga_fallida']} | "
+        f"{fmt(s['pct_http_fallidas'], 1)} | {s['procesamientos_exitosos']} | "
+        f"{fmt(s['completo_mediana_ms'])} / {fmt(s['completo_p95_ms'])} |\n" for s in stats)
+
+
+def k6_http_totals(run_dir):
+    """Totales HTTP que reporta k6 en cada summary_*.json (toda la ejecución)."""
+    out = []
+    for f in sorted(run_dir.glob("summary_*.json")):
+        m = json.loads(f.read_text(encoding="utf-8"))["metrics"]
+        dur = m.get("http_req_duration", {}).get("values", {})
+        failed = m.get("http_req_failed", {}).get("values", {})
+        out.append({
+            "archivo": f.name, "peticiones_http": m.get("http_reqs", {}).get("values", {}).get("count"),
+            "http_por_s": m.get("http_reqs", {}).get("values", {}).get("rate"),
+            "http_mediana_ms": dur.get("med"), "http_p95_ms": dur.get("p(95)"),
+            "http_fallidas": failed.get("passes"), "pct_http_fallidas": 100 * failed["rate"] if "rate" in failed else None,
+            "iteraciones": m.get("iterations", {}).get("values", {}).get("count"),
+            "procesamientos_ok": m.get("processing_ok", {}).get("values", {}).get("count"),
+        })
+    return out
+
+
 # Mesetas del estrés según el plan (gpu_concurrency_test.js): rampa de 15 s y
 # meseta de 30 s por nivel. Se miden solo las mesetas, por solicitudes iniciadas
 # dentro de cada una; la ventana es exactamente la duración de la meseta.
@@ -316,8 +377,11 @@ def main(plan_dir):
         rows = build_jobs(d)
         write_csv(out / f"jobs_{run}.csv", rows)
         stats = [s for s in (phase_stats(rows, p) for p in PHASE_ORDER) if s]
-        runs[run] = {"rows": rows, "stats": stats, "stress": stress_levels(rows), "corr": correlation(rows)}
+        http = [s for s in (http_stats(rows, p) for p in PHASE_ORDER) if s]
+        runs[run] = {"rows": rows, "stats": stats, "stress": stress_levels(rows), "corr": correlation(rows),
+                     "http": http, "k6_http": k6_http_totals(d)}
         write_csv(out / f"resumen_fases_{run}.csv", stats)
+        write_csv(out / f"http_vs_completo_{run}.csv", http)
         if runs[run]["stress"]:
             write_csv(out / f"estres_por_nivel_{run}.csv", runs[run]["stress"])
 
@@ -331,6 +395,23 @@ def main(plan_dir):
         md.append(f"\n## {title}\n\n" + md_table(data["stats"]))
         if data["stress"]:
             md.append("\n### Estrés por nivel de usuarios activos\n\n" + md_table(data["stress"], "Usuarios activos", {}))
+        md.append(f"\n### Métricas HTTP frente al procesamiento completo ({run})\n\n"
+                  "Cada tarea usa 2 peticiones HTTP: `POST /processing/jobs` y la descarga de la imagen final "
+                  "desde Supabase Storage (solo si el POST devolvió la URL). Las columnas HTTP cuentan **todas** las "
+                  "peticiones, también las de tareas fallidas o rechazadas; las de procesamiento completo solo cuentan "
+                  "tareas exitosas y verificadas. Una petición HTTP exitosa no equivale a un procesamiento completado.\n\n"
+                  + md_http_table(data["http"]))
+        if data["k6_http"]:
+            md.append("\nTotales HTTP que reporta k6 para toda la ejecución. Incluyen también las peticiones de "
+                      "`setup` (inicio de sesión en Supabase Auth, catálogo de filtros y resultado de referencia) "
+                      "y del calentamiento, por eso no coinciden con la suma de las fases medidas:\n\n"
+                      "| Resumen k6 | Peticiones HTTP | Peticiones/s | Mediana (ms) | p95 (ms) | Fallidas | "
+                      "Iteraciones (tareas) | Procesamientos exitosos |\n|---|---|---|---|---|---|---|---|\n"
+                      + "".join(f"| `{k['archivo']}` | {k['peticiones_http']} | {fmt(k['http_por_s'], 2)} | "
+                                f"{fmt(k['http_mediana_ms'])} | {fmt(k['http_p95_ms'])} | "
+                                f"{k['http_fallidas']} ({fmt(k['pct_http_fallidas'], 2)} %) | {k['iteraciones']} | "
+                                f"{k['procesamientos_ok'] if k['procesamientos_ok'] is not None else '—'} |\n"
+                                for k in data["k6_http"]))
         c = data["corr"]
         md.append(f"\n### Correlación de métricas GPU ({run})\n\n"
                   f"| Comprobación | Resultado |\n|---|---|\n"
@@ -341,13 +422,22 @@ def main(plan_dir):
                   f"| Diferencia máx. de `kernel_ms` API vs log GPU | {fmt(c['max_diff_log'], 4)} ms ({c['n_diff_log']} comparados) |\n"
                   f"| Diferencia máx. de `kernel_ms` API vs base de datos | {fmt(c['max_diff_db'], 4)} ms ({c['n_diff_db']} comparados) |\n")
     if "run1" in runs and "run2" in runs:
-        md.append("\n## Consistencia entre corridas (escenario principal)\n\n| Fase | Mediana run1 → run2 (ms) | p95 run1 → run2 (ms) | Exitosas/s run1 → run2 |\n|---|---|---|---|\n")
+        md.append("\n## Consistencia entre corridas (escenario principal)\n\n"
+                  "Variación = (run2 − run1) ÷ run1.\n\n"
+                  "| Fase | Mediana run1 → run2 (ms) | Variación | p95 run1 → run2 (ms) | Variación | "
+                  "Exitosas/s run1 → run2 | Variación |\n|---|---|---|---|---|---|---|\n")
         s1 = {s["fase"]: s for s in runs["run1"]["stats"]}
+
+        def var(a, b):
+            return "—" if not a or b is None else f"{100 * (b - a) / a:+.1f} %"
+
         for s in runs["run2"]["stats"]:
             a = s1.get(s["fase"])
             if a and s["fase"] != "calentamiento":
-                md.append(f"| {LABEL[s['fase']]} | {fmt(a['mediana_ms'])} → {fmt(s['mediana_ms'])} | {fmt(a['p95_ms'])} → {fmt(s['p95_ms'])} | "
-                          f"{fmt(a['exitosas_por_s'], 2)} → {fmt(s['exitosas_por_s'], 2)} |\n")
+                md.append(f"| {LABEL[s['fase']]} | {fmt(a['mediana_ms'])} → {fmt(s['mediana_ms'])} | "
+                          f"{var(a['mediana_ms'], s['mediana_ms'])} | {fmt(a['p95_ms'])} → {fmt(s['p95_ms'])} | "
+                          f"{var(a['p95_ms'], s['p95_ms'])} | {fmt(a['exitosas_por_s'], 2)} → "
+                          f"{fmt(s['exitosas_por_s'], 2)} | {var(a['exitosas_por_s'], s['exitosas_por_s'])} |\n")
     if "run1" in runs:
         s1 = {s["fase"]: s for s in runs["run1"]["stats"]}
         if "recuperacion" in s1 and "carga_1" in s1:

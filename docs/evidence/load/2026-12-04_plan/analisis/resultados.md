@@ -21,6 +21,26 @@ Generado por `load-tests/analyze_results.py`. **Procesamiento completo** = `POST
 | Meseta 24 VU | 172 | 172 | 0 | 0 | 0.0 | 30.0 | 5.73 | 4 202 | 5 263 | 2 184 | 0.215 | 0.0 |
 | Meseta 32 VU | 192 | 182 | 0 | 10 | 5.2 | 30.0 | 6.07 | 4 496 | 5 775 | 2 491 | 0.217 | 0.0 |
 
+### Métricas HTTP frente al procesamiento completo (run1)
+
+Cada tarea usa 2 peticiones HTTP: `POST /processing/jobs` y la descarga de la imagen final desde Supabase Storage (solo si el POST devolvió la URL). Las columnas HTTP cuentan **todas** las peticiones, también las de tareas fallidas o rechazadas; las de procesamiento completo solo cuentan tareas exitosas y verificadas. Una petición HTTP exitosa no equivale a un procesamiento completado.
+
+| Fase | Tareas | Peticiones HTTP | POST: mediana / p95 (ms) | POST ≠ 200 | Descargas | Descarga: mediana / p95 (ms) | Descargas fallidas | % peticiones fallidas | Procesamientos exitosos | Completo: mediana / p95 (ms) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Calentamiento (2 VU) | 14 | 28 | 2 207 / 2 785 | 0 | 14 | 2 046 / 2 816 | 0 | 0.0 | 14 | 4 412 / 5 309 |
+| Carga 1 (2 VU) | 25 | 50 | 2 707 / 3 398 | 0 | 25 | 2 104 / 2 938 | 0 | 0.0 | 25 | 4 781 / 6 128 |
+| Carga 2 (4 VU) | 60 | 120 | 2 043 / 2 956 | 0 | 60 | 2 056 / 2 954 | 0 | 0.0 | 60 | 4 163 / 5 490 |
+| Carga 3 (8 VU) | 124 | 248 | 1 924 / 2 651 | 0 | 124 | 1 982 / 2 711 | 0 | 0.0 | 124 | 4 067 / 4 956 |
+| Estrés (8→32 VU) | 841 | 1681 | 2 192 / 3 038 | 1 | 840 | 1 970 / 2 870 | 9 | 0.6 | 831 | 4 227 / 5 426 |
+| Recuperación (2 VU) | 27 | 54 | 2 441 / 3 352 | 0 | 27 | 2 186 / 2 814 | 0 | 0.0 | 27 | 4 667 / 5 780 |
+
+Totales HTTP que reporta k6 para toda la ejecución. Incluyen también las peticiones de `setup` (inicio de sesión en Supabase Auth, catálogo de filtros y resultado de referencia) y del calentamiento, por eso no coinciden con la suma de las fases medidas:
+
+| Resumen k6 | Peticiones HTTP | Peticiones/s | Mediana (ms) | p95 (ms) | Fallidas | Iteraciones (tareas) | Procesamientos exitosos |
+|---|---|---|---|---|---|---|---|
+| `summary_plan.json` | 2140 | 4.46 | 2 126 | 2 933 | 9 (0.42 %) | 1063 | 1054 |
+| `summary_recuperacion.json` | 65 | 0.73 | 2 350 | 3 386 | 0 (0.00 %) | 27 | 27 |
+
 ### Correlación de métricas GPU (run1)
 
 | Comprobación | Resultado |
@@ -41,6 +61,23 @@ Generado por `load-tests/analyze_results.py`. **Procesamiento completo** = `POST
 | Carga 2 (4 VU) | 60 | 60 | 0 | 0 | 0.0 | 63.2 | 0.95 | 4 166 | 5 088 | 2 179 | 0.199 | 0.0 |
 | Carga 3 (8 VU) | 124 | 124 | 0 | 0 | 0.0 | 63.4 | 1.96 | 4 015 | 5 146 | 2 014 | 0.198 | 0.0 |
 
+### Métricas HTTP frente al procesamiento completo (run2)
+
+Cada tarea usa 2 peticiones HTTP: `POST /processing/jobs` y la descarga de la imagen final desde Supabase Storage (solo si el POST devolvió la URL). Las columnas HTTP cuentan **todas** las peticiones, también las de tareas fallidas o rechazadas; las de procesamiento completo solo cuentan tareas exitosas y verificadas. Una petición HTTP exitosa no equivale a un procesamiento completado.
+
+| Fase | Tareas | Peticiones HTTP | POST: mediana / p95 (ms) | POST ≠ 200 | Descargas | Descarga: mediana / p95 (ms) | Descargas fallidas | % peticiones fallidas | Procesamientos exitosos | Completo: mediana / p95 (ms) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Calentamiento (2 VU) | 13 | 26 | 2 524 / 3 265 | 0 | 13 | 1 889 / 3 386 | 0 | 0.0 | 13 | 4 624 / 6 393 |
+| Carga 1 (2 VU) | 28 | 56 | 2 702 / 3 433 | 0 | 28 | 1 650 / 2 652 | 0 | 0.0 | 28 | 4 529 / 5 439 |
+| Carga 2 (4 VU) | 60 | 120 | 2 179 / 3 025 | 0 | 60 | 1 760 / 2 696 | 0 | 0.0 | 60 | 4 166 / 5 088 |
+| Carga 3 (8 VU) | 124 | 248 | 2 014 / 2 845 | 0 | 124 | 1 930 / 2 738 | 0 | 0.0 | 124 | 4 015 / 5 146 |
+
+Totales HTTP que reporta k6 para toda la ejecución. Incluyen también las peticiones de `setup` (inicio de sesión en Supabase Auth, catálogo de filtros y resultado de referencia) y del calentamiento, por eso no coinciden con la suma de las fases medidas:
+
+| Resumen k6 | Peticiones HTTP | Peticiones/s | Mediana (ms) | p95 (ms) | Fallidas | Iteraciones (tareas) | Procesamientos exitosos |
+|---|---|---|---|---|---|---|---|
+| `summary_carga.json` | 461 | 1.74 | 2 089 | 2 983 | 0 (0.00 %) | 225 | 225 |
+
 ### Correlación de métricas GPU (run2)
 
 | Comprobación | Resultado |
@@ -54,11 +91,13 @@ Generado por `load-tests/analyze_results.py`. **Procesamiento completo** = `POST
 
 ## Consistencia entre corridas (escenario principal)
 
-| Fase | Mediana run1 → run2 (ms) | p95 run1 → run2 (ms) | Exitosas/s run1 → run2 |
-|---|---|---|---|
-| Carga 1 (2 VU) | 4 781 → 4 529 | 6 128 → 5 439 | 0.41 → 0.44 |
-| Carga 2 (4 VU) | 4 163 → 4 166 | 5 490 → 5 088 | 0.92 → 0.95 |
-| Carga 3 (8 VU) | 4 067 → 4 015 | 4 956 → 5 146 | 1.94 → 1.96 |
+Variación = (run2 − run1) ÷ run1.
+
+| Fase | Mediana run1 → run2 (ms) | Variación | p95 run1 → run2 (ms) | Variación | Exitosas/s run1 → run2 | Variación |
+|---|---|---|---|---|---|---|
+| Carga 1 (2 VU) | 4 781 → 4 529 | -5.3 % | 6 128 → 5 439 | -11.2 % | 0.41 → 0.44 | +6.3 % |
+| Carga 2 (4 VU) | 4 163 → 4 166 | +0.1 % | 5 490 → 5 088 | -7.3 % | 0.92 → 0.95 | +3.0 % |
+| Carga 3 (8 VU) | 4 067 → 4 015 | -1.3 % | 4 956 → 5 146 | +3.8 % | 1.94 → 1.96 | +0.9 % |
 
 ## Recuperación frente al escenario inicial (mismos 2 usuarios)
 

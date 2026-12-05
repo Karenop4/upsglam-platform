@@ -74,6 +74,16 @@ python load-tests/test_users.py delete ~/k6_users.json
 Entre corridas, `run_plan.sh` exporta las métricas de la base y luego borra las imágenes de prueba de Storage, para no agotar la cuota de Supabase Free.
 También se puede ejecutar una sola fase: `k6 run -e SCENARIO=funcional|plan|recuperacion|carga|rafaga -e TOKEN=... -e TOKEN_B=... load-tests/gpu_concurrency_test.js`. Si se pasa `-e REFERENCE_FILE=...`, use una ruta **absoluta**: k6 resuelve `open()` respecto al script.
 
+### Reproducir el análisis sin volver a ejecutar las pruebas
+
+`analyze_results.py` solo lee archivos de la carpeta de evidencias; no se conecta a ningún servicio. Para regenerar `analisis/` a partir de los registros guardados:
+
+```bash
+python load-tests/analyze_results.py docs/evidence/load/2026-12-04_plan
+```
+
+El resultado es determinista. Con los mismos registros, `resultados.md` y los CSV salen idénticos byte a byte a los publicados.
+
 ### Forzar el rechazo 429
 
 Con la capacidad por defecto (4 permisos + 16 en cola) la cola no se llena, porque un permiso solo se ocupa durante el kernel y las transferencias (≈ 1 ms).
@@ -100,8 +110,9 @@ docker compose up -d --no-deps --force-recreate ms-gpu-pycuda   # restaurar 4 + 
 │   └── db_processing_requests.csv  historial y gpu_metrics persistidos en Supabase
 ├── run1_nvidia-smi-dmon.txt        utilización de la GPU durante la corrida 1
 └── analisis/
-    ├── resultados.md               tablas por fase, estrés por nivel, correlación, consistencia, recuperación
-    ├── resumen_fases_run*.csv  estres_por_nivel_run1.csv  jobs_run*.csv
+    ├── resultados.md               tablas por fase, estrés por nivel, HTTP frente a procesamiento completo,
+    │                               correlación, consistencia, recuperación
+    ├── resumen_fases_run*.csv  estres_por_nivel_run1.csv  http_vs_completo_run*.csv  jobs_run*.csv
     └── *.png                       gráficas
 ```
 
