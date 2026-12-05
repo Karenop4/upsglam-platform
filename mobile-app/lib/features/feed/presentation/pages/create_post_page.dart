@@ -13,6 +13,7 @@ import '../../../../core/widgets/brand_widgets.dart';
 import '../../../studio/domain/entities/filter_option.dart';
 import '../../../studio/domain/entities/processing_job_entity.dart';
 import '../../../studio/presentation/state/gpu_result_cache.dart';
+import '../../../studio/presentation/widgets/before_after_compare.dart';
 import '../../../studio/domain/repositories/processing_repository.dart';
 import '../../domain/entities/post_entity.dart';
 import '../../domain/entities/story_entity.dart';
@@ -106,6 +107,8 @@ class _CreatePostPageState extends State<CreatePostPage>
   ProcessingJobEntity? _processedJob;
   /// Resultados GPU ya obtenidos para la imagen actual (por filtro y parámetros).
   final GpuResultCache _gpuResults = GpuResultCache();
+  /// Muestra la original frente al resultado GPU con un divisor arrastrable.
+  bool _isComparing = false;
 
   bool _isProcessingGpu = false;
   bool _isCaptionStep = false;
@@ -819,6 +822,15 @@ class _CreatePostPageState extends State<CreatePostPage>
         ),
         title: Text(filterShortLabel(_currentFilter)),
         actions: [
+          if (_canCompare)
+            IconButton(
+              key: const Key('compare-toggle'),
+              tooltip: _isComparing ? 'Ver solo el resultado' : 'Comparar con la original',
+              isSelected: _isComparing,
+              icon: const Icon(Icons.compare_rounded),
+              selectedIcon: const Icon(Icons.compare_rounded, color: AppColors.gold),
+              onPressed: () => setState(() => _isComparing = !_isComparing),
+            ),
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: IconButton.filled(
@@ -856,7 +868,9 @@ class _CreatePostPageState extends State<CreatePostPage>
                         borderRadius: BorderRadius.circular(22),
                         child: Container(
                           color: Colors.black,
-                          child: _buildCapturedImageWidget(),
+                          child: _isComparing && _canCompare
+                              ? _buildCompareWidget()
+                              : _buildCapturedImageWidget(),
                         ),
                       ),
                       if (_isProcessingGpu)
@@ -1069,6 +1083,24 @@ class _CreatePostPageState extends State<CreatePostPage>
         });
         _scheduleAutoApplyGpu();
       },
+    );
+  }
+
+  /// Hay resultado GPU listo para la imagen actual y se puede comparar.
+  bool get _canCompare =>
+      _imageBytes != null &&
+      !_isProcessingGpu &&
+      (_processedJob?.processedImageUrl?.isNotEmpty ?? false);
+
+  Widget _buildCompareWidget() {
+    return BeforeAfterCompare(
+      original: Image.memory(_imageBytes!, fit: BoxFit.contain),
+      result: Image.network(
+        _processedJob!.processedImageUrl!,
+        fit: BoxFit.contain,
+        errorBuilder: (_, _, _) => Image.memory(_imageBytes!, fit: BoxFit.contain),
+      ),
+      resultLabel: filterShortLabel(_currentFilter),
     );
   }
 

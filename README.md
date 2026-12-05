@@ -207,14 +207,13 @@ Análisis completo en [docs/evidence/load/2026-12-04_plan/](docs/evidence/load/2
 | ms-social | ✅ Perfiles, posts, likes, comentarios, historias de 24 h con reacciones y seguidores (16 pruebas de integración) |
 | ms-processing | ✅ Orquestación reactiva GPU → Storage → historial con métricas y recuperación de huérfanos (8 pruebas) |
 | ms-gpu-pycuda | ✅ 6 kernels CUDA propios, cola acotada con 429, métricas con eventos CUDA (44 pruebas; las 13 de kernels se validan contra NumPy en la GPU, también dentro de la imagen Docker) |
-| mobile-app | ✅ Auth, Feed + Realtime, Historias 24 h, cámara con shaders GLSL, procesamiento GPU, seguidores, búsqueda y perfil |
+| mobile-app | ✅ Auth, Feed + Realtime, Historias 24 h, cámara con shaders GLSL, procesamiento GPU con comparación original vs resultado, descarga de imágenes, seguidores, búsqueda y perfil |
 | Pruebas de carga | ✅ Plan automatizado (funcional 42/42, 3 niveles, estrés hasta 32 VU, recuperación y repetición) con CSV, JSON, gráficas y correlación por `job_id` |
 | Evidencias | ✅ GPU, suites de pruebas, plan de carga y [modelo relacional](docs/database/modelo-relacional.md) en [docs/](docs/evidence/README.md) · 🚧 faltan capturas de la app |
 
 ### Pendiente
 
 - [ ] Capturas de pantalla de la app (feed, cámara con filtros, historias, perfil e historial GPU) y de `nvidia-smi` bajo carga en [docs/evidence/screenshots/](docs/evidence/README.md).
-- [ ] Mostrar en la app la imagen original junto al resultado y permitir descargar o guardar el resultado (requisitos del enunciado).
 - [ ] Generar la APK de Android y demostrar el acceso desde un celular en la red local.
 - [ ] Informe PDF y presentación.
 - [ ] Al terminar las pruebas: `python load-tests/test_users.py delete <credenciales>` para eliminar los usuarios de prueba y sus datos.

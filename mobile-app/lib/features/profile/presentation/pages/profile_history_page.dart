@@ -6,6 +6,7 @@ import '../../../../core/widgets/brand_widgets.dart';
 import '../../../feed/presentation/widgets/post_card.dart';
 import '../../../studio/domain/entities/processing_job_entity.dart';
 import '../../../studio/domain/repositories/processing_repository.dart';
+import 'processing_job_detail_page.dart';
 
 /// Capa: Presentation (Feature: profile - GPU Processing History)
 /// Responsabilidad: Muestra el historial de procesamientos GPU del usuario
@@ -158,7 +159,15 @@ class _ProfileHistoryPageState extends State<ProfileHistoryPage> {
                   ? AppColors.error
                   : AppColors.gold;
 
-          return Container(
+          return InkWell(
+            key: Key('history-job-${job.id}'),
+            borderRadius: BorderRadius.circular(18),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => ProcessingJobDetailPage(job: job),
+              ),
+            ),
+            child: Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: AppColors.midnightSurface.withValues(alpha: 0.92),
@@ -268,6 +277,7 @@ class _ProfileHistoryPageState extends State<ProfileHistoryPage> {
                 ),
               ],
             ),
+          ),
           );
         },
       ),
