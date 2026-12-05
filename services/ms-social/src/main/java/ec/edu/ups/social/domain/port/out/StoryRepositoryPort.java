@@ -15,4 +15,13 @@ public interface StoryRepositoryPort {
     Mono<Boolean> deleteByIdAndUserId(UUID storyId, UUID userId);
 
     Mono<Boolean> existsById(UUID storyId);
+
+    /** Autor de la historia si existe y no ha expirado; vacío en otro caso. */
+    Mono<UUID> findActiveAuthorId(UUID storyId);
+
+    /** Crea o reemplaza la reacción del usuario (una por historia). */
+    Mono<Void> upsertReaction(UUID storyId, UUID userId, String emoji);
+
+    /** Elimina la reacción del usuario; no falla si no existía. */
+    Mono<Void> deleteReaction(UUID storyId, UUID userId);
 }

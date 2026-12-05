@@ -50,6 +50,7 @@ cp .env.example .env        # completar con los datos del proyecto Supabase
 #    docs/database/migrations/003_processing_history_hardening.sql
 #    docs/database/migrations/004_stories.sql
 #    docs/database/migrations/005_follows.sql
+#    docs/database/migrations/006_story_reactions.sql
 #    docs/database/migrations/seed.sql
 
 # 3. Levantar el stack (cada servicio espera a que sus dependencias estén healthy)
@@ -95,7 +96,7 @@ Todo pasa por el Gateway (`http://<host>:8080/api/v1`) con `Authorization: Beare
 | Seguidores | `POST`/`DELETE /social/profile/{id}/follow` · `GET /social/profile/{id}/followers` · `GET /social/profile/{id}/following` |
 | Publicaciones | `GET`/`POST /social/posts` · `PATCH`/`DELETE /social/posts/{id}` |
 | Interacciones | `POST`/`DELETE /social/posts/{id}/likes` · `GET`/`POST /social/posts/{id}/comments` · `DELETE /social/comments/{id}` |
-| Historias (24 h) | `GET`/`POST /social/stories` · `DELETE /social/stories/{id}` |
+| Historias (24 h) | `GET`/`POST /social/stories` · `DELETE /social/stories/{id}` · `PUT`/`DELETE /social/stories/{id}/reaction` (reacciones con emoji) |
 
 Las rutas `/internal/gpu/**` de `ms-gpu-pycuda` no son accesibles desde el Gateway (responde 403).
 
@@ -203,7 +204,7 @@ Análisis completo en [docs/evidence/load/2026-12-04_plan/](docs/evidence/load/2
 |---|---|
 | api-gateway | ✅ Implementado y probado (15 pruebas de integración; sin bulkhead, la contrapresión es de la GPU) |
 | Infraestructura Docker | ✅ Imágenes y compose verificados con CUDA 13.4 en RTX 50xx y RTX 3050 Laptop |
-| ms-social | ✅ Perfiles, posts, likes, comentarios, historias de 24 h y seguidores (10 pruebas de integración) |
+| ms-social | ✅ Perfiles, posts, likes, comentarios, historias de 24 h con reacciones y seguidores (16 pruebas de integración) |
 | ms-processing | ✅ Orquestación reactiva GPU → Storage → historial con métricas y recuperación de huérfanos (8 pruebas) |
 | ms-gpu-pycuda | ✅ 6 kernels CUDA propios, cola acotada con 429, métricas con eventos CUDA (44 pruebas; las 13 de kernels se validan contra NumPy en la GPU, también dentro de la imagen Docker) |
 | mobile-app | ✅ Auth, Feed + Realtime, Historias 24 h, cámara con shaders GLSL, procesamiento GPU, seguidores, búsqueda y perfil |

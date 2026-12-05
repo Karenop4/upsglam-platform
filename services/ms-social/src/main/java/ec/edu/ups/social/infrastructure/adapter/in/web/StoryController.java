@@ -1,6 +1,7 @@
 package ec.edu.ups.social.infrastructure.adapter.in.web;
 
 import ec.edu.ups.social.domain.port.in.StoryUseCasePort;
+import ec.edu.ups.social.infrastructure.adapter.in.web.dto.StoryReactionRequestDto;
 import ec.edu.ups.social.infrastructure.adapter.in.web.dto.StoryRequestDto;
 import ec.edu.ups.social.infrastructure.adapter.in.web.dto.StoryResponseDto;
 import jakarta.validation.Valid;
@@ -10,6 +11,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -38,7 +40,7 @@ public class StoryController {
             @RequestHeader(AuthContextWebFilter.USER_ID_HEADER) UUID userId,
             @RequestParam(defaultValue = "50") int limit) {
         return storyUseCase.getActiveStories(userId, limit)
-                .map(StoryResponseDto::fromDomain);
+                .map(story -> StoryResponseDto.fromDomain(story, userId));
     }
 
     @PostMapping
@@ -51,7 +53,7 @@ public class StoryController {
                         request.processingRequestId(),
                         request.imageUrl(),
                         request.caption())
-                .map(StoryResponseDto::fromDomain);
+                .map(story -> StoryResponseDto.fromDomain(story, userId));
     }
 
     @DeleteMapping("/{storyId}")
@@ -60,5 +62,22 @@ public class StoryController {
             @RequestHeader(AuthContextWebFilter.USER_ID_HEADER) UUID userId,
             @PathVariable UUID storyId) {
         return storyUseCase.deleteStory(storyId, userId);
+    }
+
+    @PutMapping("/{storyId}/reaction")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public Mono<Void> reactToStory(
+            @RequestHeader(AuthContextWebFilter.USER_ID_HEADER) UUID userId,
+            @PathVariable UUID storyId,
+            @Valid @RequestBody StoryReactionRequestDto request) {
+        return storyUseCase.reactToStory(storyId, userId, request.emoji());
+    }
+
+    @DeleteMapping("/{storyId}/reaction")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public Mono<Void> removeReaction(
+            @RequestHeader(AuthContextWebFilter.USER_ID_HEADER) UUID userId,
+            @PathVariable UUID storyId) {
+        return storyUseCase.removeReaction(storyId, userId);
     }
 }

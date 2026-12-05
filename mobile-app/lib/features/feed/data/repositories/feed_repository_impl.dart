@@ -143,5 +143,12 @@ class FeedRepositoryImpl implements FeedRepository {
   }
 
   @override
+  Future<void> setStoryReaction(String storyId, String? emoji) {
+    return emoji == null
+        ? remoteDatasource.removeStoryReaction(storyId)
+        : remoteDatasource.reactToStory(storyId, emoji);
+  }
+
+  @override
   Stream<FeedRealtimeEvent> watchFeedEvents() => realtimeDatasource.events;
 }

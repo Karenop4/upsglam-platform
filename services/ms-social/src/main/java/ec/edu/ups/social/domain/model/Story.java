@@ -1,6 +1,7 @@
 package ec.edu.ups.social.domain.model;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -16,6 +17,11 @@ public record Story(
         String imageUrl,
         String caption,
         OffsetDateTime createdAt,
-        OffsetDateTime expiresAt
+        OffsetDateTime expiresAt,
+        List<StoryReaction> reactions
 ) {
+    public Story {
+        reactions = reactions == null ? List.of() : List.copyOf(reactions);
+    }
+
 }

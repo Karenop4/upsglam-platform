@@ -53,6 +53,9 @@ abstract class FeedRepository {
 
   Future<void> deleteStory(String storyId);
 
+  /// Reacciona con [emoji] (del catálogo) o quita la reacción si es `null`.
+  Future<void> setStoryReaction(String storyId, String? emoji);
+
   /// Stream broadcast con cambios en vivo de posts, historias, likes y comentarios.
   Stream<FeedRealtimeEvent> watchFeedEvents();
 }

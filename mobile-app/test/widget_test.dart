@@ -218,6 +218,13 @@ class _FakeFeedRepository implements FeedRepository {
   @override
   Future<void> deletePost(String postId) async {}
 
+  final storyReactions = <String, String?>{};
+
+  @override
+  Future<void> setStoryReaction(String storyId, String? emoji) async {
+    storyReactions[storyId] = emoji;
+  }
+
   @override
   Future<List<CommentEntity>> getComments(
     String postId, {

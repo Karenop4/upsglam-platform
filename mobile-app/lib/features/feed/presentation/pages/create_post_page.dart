@@ -12,6 +12,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/brand_widgets.dart';
 import '../../../studio/domain/entities/filter_option.dart';
 import '../../../studio/domain/entities/processing_job_entity.dart';
+import '../../../studio/presentation/state/gpu_result_cache.dart';
 import '../../../studio/domain/repositories/processing_repository.dart';
 import '../../domain/entities/post_entity.dart';
 import '../../domain/entities/story_entity.dart';
@@ -103,6 +104,8 @@ class _CreatePostPageState extends State<CreatePostPage>
   Uint8List? _imageBytes;
   String _fileExtension = 'jpg';
   ProcessingJobEntity? _processedJob;
+  /// Resultados GPU ya obtenidos para la imagen actual (por filtro y parámetros).
+  final GpuResultCache _gpuResults = GpuResultCache();
 
   bool _isProcessingGpu = false;
   bool _isCaptionStep = false;
@@ -279,6 +282,7 @@ class _CreatePostPageState extends State<CreatePostPage>
         _imageBytes = bytes;
         _fileExtension = 'jpg';
         _processedJob = null;
+        _gpuResults.clear();
         _isCaptionStep = false;
         _isCapturing = false;
       });
@@ -312,6 +316,7 @@ class _CreatePostPageState extends State<CreatePostPage>
         _imageBytes = bytes;
         _fileExtension = ext;
         _processedJob = null;
+        _gpuResults.clear();
         _isCaptionStep = false;
       });
 
@@ -399,16 +404,45 @@ class _CreatePostPageState extends State<CreatePostPage>
     final double? safeIntensity = iSpec != null
         ? (_intensity ?? iSpec.defaultValue).clamp(iSpec.min, iSpec.max)
         : null;
+    final filterCode = _currentFilter.code;
+
+    // Mismo filtro y parámetros sobre la misma imagen: se reutiliza el
+    // resultado ya procesado en vez de enviar otro trabajo a la GPU. El
+    // incremento de _gpuRequestSeq (arriba) invalida cualquier solicitud
+    // anterior que siga en curso, así que también se apaga el indicador.
+    final cached = _gpuResults.get(
+      filterCode: filterCode,
+      kernelSize: safeKernel,
+      intensity: safeIntensity,
+    );
+    if (cached != null) {
+      setState(() {
+        _processedJob = cached;
+        _isProcessingGpu = false;
+      });
+      return true;
+    }
 
     setState(() => _isProcessingGpu = true);
     try {
       final job = await widget.processingRepository.processImage(
         imageBytes: bytes,
         fileExtension: _fileExtension,
-        filterCode: _currentFilter.code,
+        filterCode: filterCode,
         kernelSize: safeKernel,
         intensity: safeIntensity,
       );
+      // Se guarda aunque el usuario ya haya cambiado de filtro: si vuelve a
+      // este, el resultado estará listo sin reprocesar. Solo si la imagen
+      // sigue siendo la misma que se envió.
+      if (identical(bytes, _imageBytes)) {
+        _gpuResults.put(
+          filterCode: filterCode,
+          kernelSize: safeKernel,
+          intensity: safeIntensity,
+          job: job,
+        );
+      }
       if (!mounted || requestId != _gpuRequestSeq) return false;
       setState(() => _processedJob = job);
       return true;
@@ -488,6 +522,7 @@ class _CreatePostPageState extends State<CreatePostPage>
     setState(() {
       _imageBytes = null;
       _processedJob = null;
+      _gpuResults.clear();
       _isCaptionStep = false;
     });
     if (_cameraController == null && _cameras.isNotEmpty) {

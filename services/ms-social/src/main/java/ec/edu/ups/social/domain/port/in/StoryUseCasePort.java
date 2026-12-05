@@ -12,4 +12,8 @@ public interface StoryUseCasePort {
     Mono<Story> createStory(UUID userId, UUID processingRequestId, String imageUrl, String caption);
 
     Mono<Void> deleteStory(UUID storyId, UUID userId);
+
+    Mono<Void> reactToStory(UUID storyId, UUID userId, String emoji);
+
+    Mono<Void> removeReaction(UUID storyId, UUID userId);
 }

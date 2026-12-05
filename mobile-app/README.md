@@ -7,10 +7,15 @@ Cliente Flutter de la plataforma **UPSGlam** con Clean Architecture, identidad v
 - **Autenticación (`features/auth/`):** inicio de sesión, registro con `username` (crea perfil vía trigger SQL) y sesión reactiva sin acoplar `supabase_flutter` a la capa Presentation.
 - **Configuración dinámica del servidor (`core/config/`):** cambio en caliente de la URL base del API Gateway (persistida con `SharedPreferences`) y prueba de conectividad contra `/actuator/health`.
 - **Feed social + Realtime (`features/feed/`):**
-  - Barra superior de **Historias de 24 h** (propias y de los usuarios que sigo) con visor a pantalla completa (`story_viewer_page.dart`): barras de progreso, avance automático cada 5 s, navegación táctil, pausa al mantener presionado y borrado para el autor.
+  - Barra superior de **Historias de 24 h** (propias y de los usuarios que sigo) con visor a pantalla completa (`story_viewer_page.dart`):
+    - Cada historia dura 30 s **contados desde que su imagen terminó de cargar**, y la siguiente se precarga.
+    - Tocar a la derecha avanza y a la izquierda regresa. Mantener presionado pausa y oculta la interfaz. Deslizar hacia abajo cierra.
+    - **Reacciones** en historias ajenas con el catálogo ❤️ 😂 😮 😢 😡 👏 🔥 😍 (otro toque al mismo emoji la quita).
+    - En las historias propias: "N reacciones" con la lista de quién reaccionó (también deslizando hacia arriba) y opción de eliminar.
   - Flujo de **Nueva publicación** (`create_post_page.dart`): cámara delantera/trasera o galería, carrusel de los 6 filtros CUDA con controles generados desde `GET /processing/filters`, **procesamiento en GPU** vía `POST /processing/jobs` y publicación como post permanente o como historia de 24 h.
   - **Vista previa en vivo** de los filtros con el shader GLSL `shaders/live_filters.frag` (Impeller), con respaldo por `ColorFilter`/`ImageFilter` en Web y en tests. La imagen final siempre la procesa la GPU del servidor.
-  - Pull-to-refresh, paginación infinita, **like optimista** con rollback, modal de comentarios en vivo, edición de descripción y borrado propio.
+  - Pull-to-refresh, paginación infinita, **like optimista** con rollback y **doble toque sobre la foto para dar me gusta** (con corazón animado; nunca quita el like), modal de comentarios en vivo.
+  - Menú `⋯` de cada publicación: **Descargar imagen** para cualquier usuario (descarga en web, galería en Android, álbum "UPSGlam") y, si es propia, editar la descripción o eliminarla con confirmación. Funciona igual en el feed y en el detalle desde el perfil.
   - Suscripción encapsulada a **Supabase Realtime** (`posts`, `likes`, `comments`, `stories`) con prevención de doble conteo.
 - **Búsqueda y Perfil (`features/profile/`):**
   - Pestaña **Buscar** por `@username` con debounce y vista de perfiles públicos.

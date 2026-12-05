@@ -208,6 +208,26 @@ class SocialRemoteDatasource {
     }
   }
 
+  /// Crea o reemplaza la reacción del usuario a una historia ajena.
+  Future<void> reactToStory(String storyId, String emoji) async {
+    try {
+      await dioClient.client.put<void>(
+        '/social/stories/$storyId/reaction',
+        data: {'emoji': emoji},
+      );
+    } on DioException catch (e) {
+      throw _unwrapFailure(e);
+    }
+  }
+
+  Future<void> removeStoryReaction(String storyId) async {
+    try {
+      await dioClient.client.delete<void>('/social/stories/$storyId/reaction');
+    } on DioException catch (e) {
+      throw _unwrapFailure(e);
+    }
+  }
+
   Failure _unwrapFailure(DioException error) {
     if (error.error is Failure) {
       return error.error! as Failure;

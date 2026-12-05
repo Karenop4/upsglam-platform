@@ -63,3 +63,9 @@ class ServerFailure extends Failure {
     super.message = 'Error inesperado en el servidor.',
   ]);
 }
+
+class DownloadFailure extends Failure {
+  const DownloadFailure([
+    super.message = 'No se pudo descargar la imagen. Inténtalo de nuevo.',
+  ]);
+}

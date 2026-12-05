@@ -64,8 +64,10 @@ services/ms-social/src/main/java/ec/edu/ups/social/
 | `GET` | `/social/stories?limit=50` | `/api/v1/social/stories` | Historias activas (24 h) propias y de quienes sigo (`limit` 1–100) |
 | `POST` | `/social/stories` | `/api/v1/social/stories` | Publicar historia (`201`; `imageUrl` http(s), `caption` ≤ 300) |
 | `DELETE` | `/social/stories/{storyId}` | `/api/v1/social/stories/{storyId}` | Eliminar historia propia (`204` / `403` / `404`) |
+| `PUT` | `/social/stories/{storyId}/reaction` | `/api/v1/social/stories/{storyId}/reaction` | Reaccionar con un emoji del catálogo; reemplaza la anterior (`204` / `400` emoji inválido o historia propia / `404` vencida) |
+| `DELETE` | `/social/stories/{storyId}/reaction` | `/api/v1/social/stories/{storyId}/reaction` | Quitar la reacción propia, idempotente (`204`) |
 
-Las tablas `stories` y `follows` se crean con `004_stories.sql` y `005_follows.sql`. Los contadores `followers_count` y `following_count` de `profiles` se mantienen con triggers, y la política RLS de `stories` oculta las historias vencidas aunque no se filtre en la consulta.
+Las tablas `stories`, `follows` y `story_reactions` se crean con `004_stories.sql`, `005_follows.sql` y `006_story_reactions.sql`. `GET /social/stories` incluye `myReaction` y `reactions`: por RLS, el autor ve todas las reacciones de su historia y los demás solo la propia. Los contadores `followers_count` y `following_count` de `profiles` se mantienen con triggers, y la política RLS de `stories` oculta las historias vencidas aunque no se filtre en la consulta.
 
 ## 3. Detalles clave de PostgREST + RLS
 
@@ -80,4 +82,4 @@ cd services/ms-social
 ./mvnw test
 ```
 
-Incluye 10 pruebas de integración con `WebTestClient` y PostgREST stubbed (`MsSocialApplicationTests`) que validan `/actuator/health`, rechazo `401` sin headers del Gateway, propagación del JWT, mapeo del feed enriquecido, `403` al editar post ajeno, `409` en like duplicado, alta/baja de comentarios, `400` al seguirse a uno mismo, seguir/dejar de seguir y el filtrado de historias por usuarios seguidos.
+Incluye 16 pruebas de integración con `WebTestClient` y PostgREST stubbed (`MsSocialApplicationTests`) que validan `/actuator/health`, rechazo `401` sin headers del Gateway, propagación del JWT, mapeo del feed enriquecido, `403` al editar post ajeno, `409` en like duplicado, alta/baja de comentarios, `400` al seguirse a uno mismo, seguir/dejar de seguir, el filtrado de historias por usuarios seguidos y las reacciones a historias (catálogo, historia propia, historia vencida, upsert y borrado).

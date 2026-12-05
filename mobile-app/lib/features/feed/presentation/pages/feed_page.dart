@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/config/api_config.dart';
 import '../../../../core/config/api_settings_page.dart';
 import '../../../../core/errors/failures.dart';
+import '../../../../core/media/image_downloader.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/brand_widgets.dart';
 import '../../../profile/domain/entities/user_profile_entity.dart';
@@ -17,6 +18,7 @@ import '../../domain/entities/story_entity.dart';
 import '../../domain/repositories/feed_repository.dart';
 import '../widgets/comments_bottom_sheet.dart';
 import '../widgets/post_card.dart';
+import '../widgets/post_dialogs.dart';
 import '../widgets/stories_bar.dart';
 import 'create_post_page.dart';
 import 'story_viewer_page.dart';
@@ -259,7 +261,21 @@ class _FeedPageState extends State<FeedPage> {
       stories: stories,
       currentUserId: widget.currentUserId,
       onDeleteStory: _deleteStory,
+      onReact: _reactToStory,
     );
+  }
+
+  /// El visor actualiza su propia copia de forma optimista; aquí se persiste y
+  /// se refleja en la barra de historias. Si falla, se relanza para que el
+  /// visor revierta el cambio.
+  Future<void> _reactToStory(StoryEntity story, String? emoji) async {
+    await widget.feedRepository.setStoryReaction(story.id, emoji);
+    if (!mounted) return;
+    setState(() {
+      _stories = _stories
+          .map((s) => s.id == story.id ? s.withMyReaction(emoji) : s)
+          .toList();
+    });
   }
 
   Future<void> _deleteStory(StoryEntity story) async {
@@ -321,9 +337,9 @@ class _FeedPageState extends State<FeedPage> {
   }
 
   Future<void> _editCaption(PostEntity post) async {
-    final newCaption = await showDialog<String>(
-      context: context,
-      builder: (_) => _EditCaptionDialog(initialCaption: post.caption ?? ''),
+    final newCaption = await showEditCaptionDialog(
+      context,
+      initialCaption: post.caption ?? '',
     );
 
     if (newCaption == null || !mounted) return;
@@ -343,28 +359,8 @@ class _FeedPageState extends State<FeedPage> {
   }
 
   Future<void> _deletePost(PostEntity post) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppColors.midnightSurface,
-        title: const Text('Eliminar publicación'),
-        content: const Text('¿Seguro que deseas eliminar esta foto del feed?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text(
-              'Eliminar',
-              style: TextStyle(color: AppColors.error),
-            ),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
+    final confirmed = await confirmDeletePost(context);
+    if (!confirmed || !mounted) return;
 
     final previous = _posts;
     setState(() => _posts = _posts.where((p) => p.id != post.id).toList());
@@ -376,6 +372,21 @@ class _FeedPageState extends State<FeedPage> {
     } on Failure catch (failure) {
       if (!mounted) return;
       setState(() => _posts = previous);
+      _showSnackBar(failure.message, isError: true);
+    }
+  }
+
+  Future<void> _downloadPost(PostEntity post) async {
+    _showSnackBar('Descargando imagen...', isError: false);
+    try {
+      final message = await downloadImage(
+        post.imageUrl,
+        fileName: imageFileNameFor(post.id, post.imageUrl),
+      );
+      if (!mounted) return;
+      _showSnackBar(message, isError: false);
+    } on Failure catch (failure) {
+      if (!mounted) return;
       _showSnackBar(failure.message, isError: true);
     }
   }
@@ -655,62 +666,12 @@ class _FeedPageState extends State<FeedPage> {
             isOwner: post.userId == widget.currentUserId,
             onToggleLike: () => _toggleLike(post),
             onOpenComments: () => _openComments(post),
+            onDownload: () => _downloadPost(post),
             onEditCaption: () => _editCaption(post),
             onDeletePost: () => _deletePost(post),
           );
         },
       ),
-    );
-  }
-}
-
-class _EditCaptionDialog extends StatefulWidget {
-  final String initialCaption;
-
-  const _EditCaptionDialog({required this.initialCaption});
-
-  @override
-  State<_EditCaptionDialog> createState() => _EditCaptionDialogState();
-}
-
-class _EditCaptionDialogState extends State<_EditCaptionDialog> {
-  late final TextEditingController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController(text: widget.initialCaption);
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: AppColors.midnightSurface,
-      title: const Text('Editar descripción'),
-      content: TextField(
-        controller: _controller,
-        maxLines: 3,
-        maxLength: 1000,
-        decoration: const InputDecoration(
-          hintText: 'Escribe una descripción...',
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancelar'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
-          child: const Text('Guardar'),
-        ),
-      ],
     );
   }
 }

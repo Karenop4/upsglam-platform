@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../../../core/config/api_config.dart';
 import '../../../../core/config/api_settings_page.dart';
 import '../../../../core/errors/failures.dart';
+import '../../../../core/media/image_downloader.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/brand_widgets.dart';
 import '../../../auth/domain/repositories/auth_repository.dart';
@@ -13,6 +14,7 @@ import '../../../feed/domain/repositories/feed_repository.dart';
 import '../../../feed/presentation/pages/create_post_page.dart';
 import '../../../feed/presentation/widgets/comments_bottom_sheet.dart';
 import '../../../feed/presentation/widgets/post_card.dart';
+import '../../../feed/presentation/widgets/post_dialogs.dart';
 import '../../../studio/domain/repositories/processing_repository.dart';
 import '../../domain/entities/user_profile_entity.dart';
 import '../../domain/repositories/profile_repository.dart';
@@ -377,7 +379,36 @@ class _ProfilePageState extends State<ProfilePage> {
                   },
                 );
               },
+              onDownload: () => _downloadPost(currentPost),
+              onEditCaption: () async {
+                final newCaption = await showEditCaptionDialog(
+                  modalContext,
+                  initialCaption: currentPost.caption ?? '',
+                );
+                if (newCaption == null) return;
+                try {
+                  final updated = await widget.feedRepository.updatePostCaption(
+                    currentPost.id,
+                    newCaption,
+                  );
+                  if (modalContext.mounted) {
+                    setModalState(() => currentPost = updated);
+                  }
+                  if (!mounted) return;
+                  setState(() {
+                    _posts = _posts
+                        .map((p) => p.id == updated.id ? updated : p)
+                        .toList();
+                  });
+                  _showSnackBar('Descripción actualizada', isError: false);
+                } on Failure catch (failure) {
+                  if (!mounted) return;
+                  _showSnackBar(failure.message, isError: true);
+                }
+              },
               onDeletePost: () async {
+                final confirmed = await confirmDeletePost(modalContext);
+                if (!confirmed || !modalContext.mounted) return;
                 Navigator.of(modalContext).pop();
                 try {
                   await widget.feedRepository.deletePost(currentPost.id);
@@ -397,6 +428,21 @@ class _ProfilePageState extends State<ProfilePage> {
         },
       ),
     );
+  }
+
+  Future<void> _downloadPost(PostEntity post) async {
+    _showSnackBar('Descargando imagen...', isError: false);
+    try {
+      final message = await downloadImage(
+        post.imageUrl,
+        fileName: imageFileNameFor(post.id, post.imageUrl),
+      );
+      if (!mounted) return;
+      _showSnackBar(message, isError: false);
+    } on Failure catch (failure) {
+      if (!mounted) return;
+      _showSnackBar(failure.message, isError: true);
+    }
   }
 
   void _showSnackBar(String message, {required bool isError}) {

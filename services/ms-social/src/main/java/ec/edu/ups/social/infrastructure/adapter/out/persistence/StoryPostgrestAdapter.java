@@ -9,6 +9,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -30,7 +31,8 @@ public class StoryPostgrestAdapter implements StoryRepositoryPort {
     private static final Logger log = LoggerFactory.getLogger(StoryPostgrestAdapter.class);
     private static final String PREFER_HEADER = "Prefer";
     private static final String RETURN_REPRESENTATION = "return=representation";
-    private static final String STORY_SELECT = "*,profiles!stories_user_id_fkey(username,avatar_url)";
+    private static final String STORY_SELECT = "*,profiles!stories_user_id_fkey(username,avatar_url),"
+            + "story_reactions(emoji,user_id,created_at,profiles(username,avatar_url))";
 
     private final WebClient supabaseWebClient;
     private final ObjectMapper objectMapper;
@@ -115,6 +117,57 @@ public class StoryPostgrestAdapter implements StoryRepositoryPort {
                 .bodyToFlux(PostgrestIdDto.class)
                 .hasElements()
                 .onErrorMap(ex -> PostgrestErrorMapper.map(ex, "storyExistsById"));
+    }
+
+    @Override
+    public Mono<UUID> findActiveAuthorId(UUID storyId) {
+        String nowIso = OffsetDateTime.now(ZoneOffset.UTC).toString();
+        return supabaseWebClient.get()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/stories")
+                        .queryParam("id", "eq." + storyId)
+                        .queryParam("expires_at", "gt." + nowIso)
+                        .queryParam("select", "user_id")
+                        .queryParam("limit", 1)
+                        .build())
+                .retrieve()
+                .bodyToMono(String.class)
+                .flatMap(raw -> {
+                    JsonNode root = objectMapper.readTree(raw);
+                    return root.isArray() && !root.isEmpty() && root.get(0).hasNonNull("user_id")
+                            ? Mono.just(UUID.fromString(root.get(0).get("user_id").asString()))
+                            : Mono.<UUID>empty();
+                })
+                .onErrorMap(ex -> PostgrestErrorMapper.map(ex, "findActiveStoryAuthor"));
+    }
+
+    @Override
+    public Mono<Void> upsertReaction(UUID storyId, UUID userId, String emoji) {
+        return supabaseWebClient.post()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/story_reactions")
+                        .queryParam("on_conflict", "story_id,user_id")
+                        .build())
+                .header(PREFER_HEADER, "resolution=merge-duplicates,return=minimal")
+                .bodyValue(Map.of("story_id", storyId, "user_id", userId, "emoji", emoji))
+                .retrieve()
+                .toBodilessEntity()
+                .then()
+                .onErrorMap(ex -> PostgrestErrorMapper.map(ex, "upsertStoryReaction"));
+    }
+
+    @Override
+    public Mono<Void> deleteReaction(UUID storyId, UUID userId) {
+        return supabaseWebClient.delete()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/story_reactions")
+                        .queryParam("story_id", "eq." + storyId)
+                        .queryParam("user_id", "eq." + userId)
+                        .build())
+                .retrieve()
+                .toBodilessEntity()
+                .then()
+                .onErrorMap(ex -> PostgrestErrorMapper.map(ex, "deleteStoryReaction"));
     }
 
     private List<Story> parseStoryList(String rawJson) {

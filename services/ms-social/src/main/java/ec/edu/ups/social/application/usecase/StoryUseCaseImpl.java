@@ -4,6 +4,7 @@ import ec.edu.ups.social.domain.exception.DomainValidationException;
 import ec.edu.ups.social.domain.exception.ForbiddenOperationException;
 import ec.edu.ups.social.domain.exception.ResourceNotFoundException;
 import ec.edu.ups.social.domain.model.Story;
+import ec.edu.ups.social.domain.model.StoryReaction;
 import ec.edu.ups.social.domain.port.in.StoryUseCasePort;
 import ec.edu.ups.social.domain.port.out.FollowRepositoryPort;
 import ec.edu.ups.social.domain.port.out.StoryRepositoryPort;
@@ -80,5 +81,24 @@ public class StoryUseCaseImpl implements StoryUseCasePort {
                                     : Mono.error(new ResourceNotFoundException(
                                             "Historia no encontrada: " + storyId)));
                 });
+    }
+
+    @Override
+    public Mono<Void> reactToStory(UUID storyId, UUID userId, String emoji) {
+        if (!StoryReaction.isAllowed(emoji)) {
+            return Mono.error(new DomainValidationException(
+                    "Reacción no permitida. Use una de: " + String.join(" ", StoryReaction.CATALOG)));
+        }
+        return storyRepository.findActiveAuthorId(storyId)
+                .switchIfEmpty(Mono.error(new ResourceNotFoundException(
+                        "Historia no encontrada o expirada: " + storyId)))
+                .flatMap(authorId -> authorId.equals(userId)
+                        ? Mono.error(new DomainValidationException("No puedes reaccionar a tu propia historia"))
+                        : storyRepository.upsertReaction(storyId, userId, emoji));
+    }
+
+    @Override
+    public Mono<Void> removeReaction(UUID storyId, UUID userId) {
+        return storyRepository.deleteReaction(storyId, userId);
     }
 }

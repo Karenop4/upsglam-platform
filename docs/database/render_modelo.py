@@ -41,6 +41,8 @@ TABLES = {
     "comments": (17.7, 12.6, [("id", "uuid", "PK"), ("post_id", "uuid", "FK"), ("user_id", "uuid", "FK"),
                               ("content", "text", ""), ("created_at", "timestamptz", "")]),
     "likes": (17.7, 8.2, [("post_id", "uuid", "PK FK"), ("user_id", "uuid", "PK FK"), ("created_at", "timestamptz", "")]),
+    "story_reactions": (17.7, 4.2, [("story_id", "uuid", "PK FK"), ("user_id", "uuid", "PK FK"),
+                                    ("emoji", "varchar(16)", "CHECK"), ("created_at", "timestamptz", "")]),
 }
 W, ROW, HEAD = 5.3, 0.42, 0.55
 
@@ -58,6 +60,8 @@ RELS = [
     ("posts", "likes", "1 : N", "CASCADE"),
     ("profiles", "comments", "1 : N", "CASCADE"),
     ("profiles", "likes", "1 : N", "CASCADE", 0.2),
+    ("stories", "story_reactions", "1 : N", "CASCADE"),
+    ("profiles", "story_reactions", "1 : N", "CASCADE", 0.8),
 ]
 
 
@@ -82,7 +86,7 @@ def main():
     ax.set_xlim(-0.5, 23.4)
     ax.set_ylim(-1.5, 17.2)
     ax.axis("off")
-    ax.set_title("UPSGlam · Modelo relacional (Supabase PostgreSQL, migraciones 001–005)", fontsize=18, color=AZUL, pad=14)
+    ax.set_title("UPSGlam · Modelo relacional (Supabase PostgreSQL, migraciones 001–006)", fontsize=18, color=AZUL, pad=14)
 
     for a, b, label, rule, *frac in RELS:
         f = frac[0] if frac else 0.5

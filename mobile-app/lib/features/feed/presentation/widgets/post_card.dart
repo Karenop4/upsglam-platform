@@ -5,12 +5,14 @@ import '../../domain/entities/post_entity.dart';
 
 /// Capa: Presentation (Feature: feed - Post Card Widget)
 /// Responsabilidad: Tarjeta fotográfica editorial con like optimista, acceso a
-///   comentarios y acciones de propietario (editar caption / eliminar).
+///   comentarios, descarga de la imagen (cualquier usuario) y acciones de
+///   propietario (editar caption / eliminar).
 class PostCard extends StatelessWidget {
   final PostEntity post;
   final bool isOwner;
   final VoidCallback onToggleLike;
   final VoidCallback onOpenComments;
+  final VoidCallback? onDownload;
   final VoidCallback? onEditCaption;
   final VoidCallback? onDeletePost;
 
@@ -20,6 +22,7 @@ class PostCard extends StatelessWidget {
     required this.isOwner,
     required this.onToggleLike,
     required this.onOpenComments,
+    this.onDownload,
     this.onEditCaption,
     this.onDeletePost,
   });
@@ -75,7 +78,7 @@ class PostCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (isOwner)
+                if (isOwner || onDownload != null)
                   PopupMenuButton<String>(
                     icon: const Icon(
                       Icons.more_horiz_rounded,
@@ -83,20 +86,44 @@ class PostCard extends StatelessWidget {
                     ),
                     color: AppColors.midnightElevated,
                     onSelected: (value) {
-                      if (value == 'edit') {
+                      if (value == 'download') {
+                        onDownload?.call();
+                      } else if (value == 'edit') {
                         onEditCaption?.call();
                       } else if (value == 'delete') {
                         onDeletePost?.call();
                       }
                     },
-                    itemBuilder: (_) => const [
+                    itemBuilder: (_) => [
+                      if (onDownload != null)
+                        const PopupMenuItem(
+                          value: 'download',
+                          child: Row(
+                            children: [
+                              Icon(Icons.download_rounded, size: 18),
+                              SizedBox(width: 10),
+                              Flexible(
+                                child: Text(
+                                  'Descargar imagen',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      if (isOwner) ...const [
                       PopupMenuItem(
                         value: 'edit',
                         child: Row(
                           children: [
                             Icon(Icons.edit_outlined, size: 18),
                             SizedBox(width: 10),
-                            Text('Editar descripción'),
+                            Flexible(
+                              child: Text(
+                                'Editar descripción',
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -110,21 +137,29 @@ class PostCard extends StatelessWidget {
                               color: AppColors.error,
                             ),
                             SizedBox(width: 10),
-                            Text(
-                              'Eliminar',
-                              style: TextStyle(color: AppColors.error),
+                            Flexible(
+                              child: Text(
+                                'Eliminar',
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(color: AppColors.error),
+                              ),
                             ),
                           ],
                         ),
                       ),
+                      ],
                     ],
                   ),
               ],
             ),
           ),
 
-          // Imagen protagonista
-          ClipRRect(
+          // Imagen protagonista (doble toque = me gusta)
+          _DoubleTapLike(
+            key: Key('post-image-${post.id}'),
+            alreadyLiked: post.likedByMe,
+            onLike: onToggleLike,
+            child: ClipRRect(
             borderRadius: BorderRadius.circular(14),
             child: AspectRatio(
               aspectRatio: 4 / 5,
@@ -169,6 +204,7 @@ class PostCard extends StatelessWidget {
                 ),
               ),
             ),
+          ),
           ),
 
           // Barra de acciones (likes + comentarios)
@@ -287,4 +323,87 @@ String formatRelativeTime(DateTime dateTime) {
   final day = dateTime.day.toString().padLeft(2, '0');
   final month = dateTime.month.toString().padLeft(2, '0');
   return '$day/$month/${dateTime.year}';
+}
+
+/// Doble toque sobre la imagen: da "me gusta" (nunca lo quita, como en las
+/// redes sociales) y muestra un corazón animado sobre la foto.
+class _DoubleTapLike extends StatefulWidget {
+  final bool alreadyLiked;
+  final VoidCallback onLike;
+  final Widget child;
+
+  const _DoubleTapLike({
+    super.key,
+    required this.alreadyLiked,
+    required this.onLike,
+    required this.child,
+  });
+
+  @override
+  State<_DoubleTapLike> createState() => _DoubleTapLikeState();
+}
+
+class _DoubleTapLikeState extends State<_DoubleTapLike>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _heart = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  )..addStatusListener((status) {
+      if (status == AnimationStatus.completed && mounted) {
+        setState(() => _showHeart = false);
+      }
+    });
+  bool _showHeart = false;
+
+  @override
+  void dispose() {
+    _heart.dispose();
+    super.dispose();
+  }
+
+  void _onDoubleTap() {
+    if (!widget.alreadyLiked) widget.onLike();
+    setState(() => _showHeart = true);
+    _heart.forward(from: 0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onDoubleTap: _onDoubleTap,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          widget.child,
+          if (_showHeart)
+            IgnorePointer(
+              child: AnimatedBuilder(
+                animation: _heart,
+                builder: (context, _) {
+                  final v = _heart.value;
+                  // Crece con rebote, se mantiene y se desvanece al final.
+                  final scale = v < 0.35
+                      ? Curves.easeOutBack.transform(v / 0.35)
+                      : 1.0;
+                  final opacity = v < 0.7 ? 1.0 : (1 - (v - 0.7) / 0.3);
+                  return Opacity(
+                    opacity: opacity.clamp(0.0, 1.0),
+                    child: Transform.scale(
+                      scale: scale,
+                      child: const Icon(
+                        Icons.favorite_rounded,
+                        key: Key('double-tap-heart'),
+                        color: Colors.white,
+                        size: 110,
+                        shadows: [Shadow(blurRadius: 24, color: Colors.black54)],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }

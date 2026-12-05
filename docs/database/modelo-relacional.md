@@ -7,7 +7,7 @@ Regla de Dependencia: Refleja el estado final tras aplicar en orden
 -->
 # Modelo relacional (Supabase PostgreSQL)
 
-Estado final después de aplicar `001_initial_schema.sql` → `005_follows.sql` y `seed.sql`.
+Estado final después de aplicar `001_initial_schema.sql` → `006_story_reactions.sql` y `seed.sql`.
 La imagen [`modelo-relacional.png`](modelo-relacional.png) es el mismo diagrama, exportado para el informe.
 
 ```mermaid
@@ -26,6 +26,8 @@ erDiagram
     PROFILES ||--o{ LIKES : "da"
     PROFILES ||--o{ FOLLOWS : "sigue (follower_id)"
     PROFILES ||--o{ FOLLOWS : "es seguido (following_id)"
+    STORIES ||--o{ STORY_REACTIONS : "recibe"
+    PROFILES ||--o{ STORY_REACTIONS : "reacciona"
 
     AUTH_USERS {
         uuid id PK "gestionado por Supabase Auth"
@@ -105,6 +107,12 @@ erDiagram
         uuid user_id PK, FK "profiles ON DELETE CASCADE"
         timestamptz created_at
     }
+    STORY_REACTIONS {
+        uuid story_id PK, FK "stories ON DELETE CASCADE"
+        uuid user_id PK, FK "profiles ON DELETE CASCADE"
+        varchar emoji "CHECK catálogo de 8 emojis"
+        timestamptz created_at
+    }
     FOLLOWS {
         uuid follower_id PK, FK "profiles ON DELETE CASCADE"
         uuid following_id PK, FK "profiles ON DELETE CASCADE"
@@ -124,6 +132,7 @@ erDiagram
 | `stories` | `id` | igual que `posts` | `expires_at` = creación + 24 h |
 | `comments` | `id` | `post_id → posts` **CASCADE**; `user_id → profiles` **CASCADE** | `content` NOT NULL |
 | `likes` | (`post_id`, `user_id`) | ambas **CASCADE** | la PK compuesta impide likes duplicados |
+| `story_reactions` | (`story_id`, `user_id`) | ambas **CASCADE** | una reacción por usuario e historia (upsert); `emoji` CHECK en {❤️, 😂, 😮, 😢, 😡, 👏, 🔥, 😍} |
 | `follows` | (`follower_id`, `following_id`) | ambas → `profiles` **CASCADE** | `CHECK (follower_id <> following_id)`; PK compuesta sin duplicados |
 
 Las contraseñas y la autenticación son responsabilidad de **Supabase Auth** (`auth.users`); el modelo propio solo guarda el perfil.
@@ -142,6 +151,7 @@ RLS está activo en todas las tablas. Los microservicios usan el JWT del usuario
 | `posts` | cualquier usuario autenticado | `INSERT` / `UPDATE` / `DELETE` solo el dueño |
 | `stories` | autenticados, solo si `expires_at > now()` | `INSERT` / `DELETE` solo el dueño |
 | `comments`, `likes` | cualquier usuario autenticado | `INSERT` / `DELETE` solo el dueño |
+| `story_reactions` | quien reaccionó y el autor de la historia | `INSERT` / `UPDATE` / `DELETE` solo la propia, en historias ajenas y vigentes |
 | `follows` | cualquier usuario autenticado | `INSERT` / `DELETE` solo el seguidor |
 
 ### Storage

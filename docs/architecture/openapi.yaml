@@ -396,6 +396,44 @@ paths:
           description: La historia pertenece a otro usuario
         '404':
           description: Historia no encontrada
+  /social/stories/{storyId}/reaction:
+    parameters:
+      - name: storyId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      summary: Reaccionar con un emoji a una historia ajena (reemplaza la reacción anterior)
+      operationId: reactToStory
+      tags:
+        - Stories
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [emoji]
+              properties:
+                emoji:
+                  $ref: '#/components/schemas/StoryReactionEmoji'
+      responses:
+        '204':
+          description: Reacción guardada (una por usuario e historia)
+        '400':
+          description: Emoji fuera del catálogo o historia propia
+        '404':
+          description: Historia no encontrada o expirada
+    delete:
+      summary: Quitar la reacción propia (idempotente)
+      operationId: removeStoryReaction
+      tags:
+        - Stories
+      responses:
+        '204':
+          description: Reacción eliminada (también si no existía)
   /social/posts:
     get:
       summary: Obtener feed cronológico de publicaciones (opcionalmente filtrado por userId)
@@ -1132,3 +1170,35 @@ components:
           type: string
           format: date-time
           description: createdAt + 24 h.
+        myReaction:
+          allOf:
+            - $ref: '#/components/schemas/StoryReactionEmoji'
+          nullable: true
+          description: Reacción del usuario autenticado (null si no reaccionó).
+        reactions:
+          type: array
+          description: >-
+            Reacciones visibles por RLS: todas si el usuario es el autor de la
+            historia; solo la propia en otro caso.
+          items:
+            $ref: '#/components/schemas/StoryReaction'
+    StoryReactionEmoji:
+      type: string
+      enum: ['❤️', '😂', '😮', '😢', '😡', '👏', '🔥', '😍']
+    StoryReaction:
+      type: object
+      required: [userId, emoji, createdAt]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        username:
+          type: string
+        avatarUrl:
+          type: string
+          nullable: true
+        emoji:
+          $ref: '#/components/schemas/StoryReactionEmoji'
+        createdAt:
+          type: string
+          format: date-time

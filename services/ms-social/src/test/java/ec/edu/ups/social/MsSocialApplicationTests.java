@@ -38,6 +38,8 @@ class MsSocialApplicationTests {
     private static final UUID USER_ID = UUID.fromString("11111111-1111-1111-1111-111111111111");
     private static final UUID OTHER_USER_ID = UUID.fromString("55555555-5555-5555-5555-555555555555");
     private static final UUID STORY_ID = UUID.fromString("66666666-6666-6666-6666-666666666666");
+    private static final UUID OWN_STORY_ID = UUID.fromString("77777777-7777-7777-7777-777777777777");
+    private static final UUID MISSING_STORY_ID = UUID.fromString("88888888-8888-8888-8888-888888888888");
     private static final UUID POST_ID = UUID.fromString("22222222-2222-2222-2222-222222222222");
     private static final UUID OTHER_POST_ID = UUID.fromString("33333333-3333-3333-3333-333333333333");
     private static final UUID COMMENT_ID = UUID.fromString("44444444-4444-4444-4444-444444444444");
@@ -112,6 +114,24 @@ class MsSocialApplicationTests {
                         """.formatted(OTHER_USER_ID));
             }
 
+            if (path.endsWith("/story_reactions") && method == HttpMethod.POST) {
+                return Mono.just(ClientResponse.create(HttpStatus.CREATED).build());
+            }
+
+            if (path.endsWith("/story_reactions") && method == HttpMethod.DELETE) {
+                return Mono.just(ClientResponse.create(HttpStatus.NO_CONTENT).build());
+            }
+
+            if (path.endsWith("/stories") && method == HttpMethod.GET && query.contains("select=user_id")) {
+                if (query.contains("id=eq." + OWN_STORY_ID)) {
+                    return jsonResponse(HttpStatus.OK, "[{\"user_id\": \"%s\"}]".formatted(USER_ID));
+                }
+                if (query.contains("id=eq." + STORY_ID)) {
+                    return jsonResponse(HttpStatus.OK, "[{\"user_id\": \"%s\"}]".formatted(OTHER_USER_ID));
+                }
+                return jsonResponse(HttpStatus.OK, "[]");
+            }
+
             if (path.endsWith("/stories") && method == HttpMethod.GET) {
                 return jsonResponse(HttpStatus.OK, """
                         [{
@@ -122,9 +142,15 @@ class MsSocialApplicationTests {
                           "caption": "Historia de seguido",
                           "created_at": "2026-11-29T12:00:00Z",
                           "expires_at": "2026-11-30T12:00:00Z",
-                          "profiles": {"username": "mateo", "avatar_url": null}
+                          "profiles": {"username": "mateo", "avatar_url": null},
+                          "story_reactions": [{
+                            "emoji": "🔥",
+                            "user_id": "%s",
+                            "created_at": "2026-11-29T12:30:00Z",
+                            "profiles": {"username": "camila_foto", "avatar_url": null}
+                          }]
                         }]
-                        """.formatted(STORY_ID, OTHER_USER_ID));
+                        """.formatted(STORY_ID, OTHER_USER_ID, USER_ID));
             }
 
             if (path.endsWith("/posts") && method == HttpMethod.GET && query.contains("id=eq." + OTHER_POST_ID)) {
@@ -333,5 +359,87 @@ class MsSocialApplicationTests {
         assertThat(stubRouter.lastRequest.get().url().getQuery())
                 .contains(USER_ID.toString())
                 .contains(OTHER_USER_ID.toString());
+    }
+
+    @Test
+    void getStoriesIncludesViewerReactionAndReactionsList() {
+        webTestClient.get()
+                .uri("/social/stories")
+                .header("X-User-Id", USER_ID.toString())
+                .header(HttpHeaders.AUTHORIZATION, BEARER)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$[0].myReaction").isEqualTo("🔥")
+                .jsonPath("$[0].reactions[0].emoji").isEqualTo("🔥")
+                .jsonPath("$[0].reactions[0].username").isEqualTo("camila_foto");
+
+        assertThat(stubRouter.lastRequest.get().url().getQuery()).contains("story_reactions(");
+    }
+
+    @Test
+    void reactToStoryUpsertsReaction() {
+        webTestClient.put()
+                .uri("/social/stories/{id}/reaction", STORY_ID)
+                .header("X-User-Id", USER_ID.toString())
+                .header(HttpHeaders.AUTHORIZATION, BEARER)
+                .bodyValue(Map.of("emoji", "😂"))
+                .exchange()
+                .expectStatus().isNoContent();
+
+        var request = stubRouter.lastRequest.get();
+        assertThat(request.method()).isEqualTo(HttpMethod.POST);
+        assertThat(request.url().getPath()).endsWith("/story_reactions");
+        assertThat(request.url().getQuery()).contains("on_conflict=story_id,user_id");
+        assertThat(request.headers().getFirst("Prefer")).contains("resolution=merge-duplicates");
+    }
+
+    @Test
+    void reactWithEmojiOutsideCatalogReturns400() {
+        webTestClient.put()
+                .uri("/social/stories/{id}/reaction", STORY_ID)
+                .header("X-User-Id", USER_ID.toString())
+                .header(HttpHeaders.AUTHORIZATION, BEARER)
+                .bodyValue(Map.of("emoji", "💩"))
+                .exchange()
+                .expectStatus().isBadRequest();
+    }
+
+    @Test
+    void reactToOwnStoryReturns400() {
+        webTestClient.put()
+                .uri("/social/stories/{id}/reaction", OWN_STORY_ID)
+                .header("X-User-Id", USER_ID.toString())
+                .header(HttpHeaders.AUTHORIZATION, BEARER)
+                .bodyValue(Map.of("emoji", "❤️"))
+                .exchange()
+                .expectStatus().isBadRequest();
+    }
+
+    @Test
+    void reactToMissingOrExpiredStoryReturns404() {
+        webTestClient.put()
+                .uri("/social/stories/{id}/reaction", MISSING_STORY_ID)
+                .header("X-User-Id", USER_ID.toString())
+                .header(HttpHeaders.AUTHORIZATION, BEARER)
+                .bodyValue(Map.of("emoji", "❤️"))
+                .exchange()
+                .expectStatus().isNotFound();
+    }
+
+    @Test
+    void removeReactionDeletesOnlyOwnReaction() {
+        webTestClient.delete()
+                .uri("/social/stories/{id}/reaction", STORY_ID)
+                .header("X-User-Id", USER_ID.toString())
+                .header(HttpHeaders.AUTHORIZATION, BEARER)
+                .exchange()
+                .expectStatus().isNoContent();
+
+        var request = stubRouter.lastRequest.get();
+        assertThat(request.method()).isEqualTo(HttpMethod.DELETE);
+        assertThat(request.url().getQuery())
+                .contains("story_id=eq." + STORY_ID)
+                .contains("user_id=eq." + USER_ID);
     }
 }
