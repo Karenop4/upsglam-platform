@@ -240,6 +240,28 @@ class MsProcessingApplicationTests {
         assertThat(stub.calls.stream().filter(c -> c.contains("status=neq.COMPLETED"))).isEmpty(); // nunca marcó FAILED
     }
 
+    /** PNG válido (cabecera real) seguido de relleno hasta {@code size} bytes. */
+    private static byte[] pngOfSize(int size) {
+        byte[] image = new byte[size];
+        System.arraycopy(PNG, 0, image, 0, PNG.length);
+        return image;
+    }
+
+    @Test
+    void acceptsImagesLargerThanSpringBootDefaultOneMegabytePartLimit() {
+        // Spring Boot limita por defecto cada parte multipart a 1 MB en disco; una foto
+        // de cámara supera ese tamaño y debe procesarse si está bajo GPU_MAX_FILE_SIZE_MB.
+        submit(pngOfSize(2 * 1024 * 1024), "EXTRA_2", "32").expectStatus().isOk()
+                .expectBody().jsonPath("$.status").isEqualTo("COMPLETED");
+    }
+
+    @Test
+    void rejectsImagesAboveConfiguredMaxFileSizeWith413() {
+        submit(pngOfSize(11 * 1024 * 1024), "EXTRA_2", "32").expectStatus().isEqualTo(413)
+                .expectBody().jsonPath("$.errorCode").isEqualTo("IMAGE_TOO_LARGE_BYTES");
+        assertThat(stub.called("POST rest.test")).isFalse();
+    }
+
     @Test
     void rejectsNonImageWithoutCreatingJob() {
         submit("esto no es una imagen".getBytes(StandardCharsets.UTF_8), "EXTRA_2", null)
